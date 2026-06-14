@@ -1,0 +1,21 @@
+[project]
+name = "livestream-recorder"
+version = "0.1.0"
+requires-python = ">=3.11"
+dependencies = [
+    "fastapi>=0.110",
+    "uvicorn[standard]>=0.27",
+    "httpx>=0.27",
+    "aiosqlite>=0.19",
+    "sqlalchemy[asyncio]>=2.0",
+    "jinja2>=3.1",
+    "pydantic>=2.0",
+    "python-multipart>=0.0.9",
+]
+
+[project.scripts]
+livestream-recorder = "app:main"
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"

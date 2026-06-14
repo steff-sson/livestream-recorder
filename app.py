@@ -1,0 +1,281 @@
+import os
+import subprocess
+from pathlib import Path
+from typing import Optional
+
+from fastapi import FastAPI, Form, Request, UploadFile
+from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse
+from fastapi.staticfiles import StaticFiles
+from fastapi.templating import Jinja2Templates
+from sqlalchemy import create_engine, text
+from sqlalchemy.orm import Session
+
+from models import Clip, Recording, Segment, init_db, DATABASE_URL
+
+app = FastAPI(title="Livestream Recorder")
+
+BASE_DIR = Path(__file__).parent
+STATIC_DIR = BASE_DIR / "static"
+TEMPLATE_DIR = BASE_DIR / "templates"
+
+app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
+templates = Jinja2Templates(directory=str(TEMPLATE_DIR))
+
+
+def get_session() -> Session:
+    engine = create_engine(DATABASE_URL)
+    return Session(engine)
+
+
+@app.on_event("startup")
+async def startup():
+    Path(DATABASE_URL.split("///", 1)[1]).parent.mkdir(parents=True, exist_ok=True)
+    await init_db()
+
+
+@app.get("/", response_class=HTMLResponse)
+async def index(request: Request):
+    session = get_session()
+    try:
+        recordings = session.query(Recording).order_by(Recording.created_at.desc()).all()
+        data = []
+        for r in recordings:
+            duration_min = (r.duration or 0) // 60
+            data.append({
+                "id": r.id,
+                "name": r.name,
+                "url": r.url,
+                "start_time": r.start_time or "",
+                "duration_minutes": duration_min,
+                "trigger_words": r.trigger_words or "",
+                "status": r.status,
+                "file_path": r.file_path,
+                "created_at": r.created_at or "",
+                "error_message": r.error_message,
+            })
+        return templates.TemplateResponse("index.html", {"request": request, "recordings": data})
+    finally:
+        session.close()
+
+
+@app.post("/recordings")
+async def create_recording(
+    name: str = Form(...),
+    url: str = Form(...),
+    start_time: str = Form(...),
+    duration_minutes: int = Form(...),
+    trigger_words: str = Form(...),
+):
+    session = get_session()
+    try:
+        duration_sec = duration_minutes * 60
+        recording = Recording(
+            name=name,
+            url=url,
+            start_time=start_time,
+            duration=duration_sec,
+            trigger_words=trigger_words,
+            status="scheduled",
+        )
+        session.add(recording)
+        session.commit()
+        recording_id = recording.id
+        return RedirectResponse(url=f"/recordings/{recording_id}", status_code=303)
+    finally:
+        session.close()
+
+
+@app.get("/recordings/{recording_id}", response_class=HTMLResponse)
+async def detail(request: Request, recording_id: int):
+    session = get_session()
+    try:
+        recording = session.get(Recording, recording_id)
+        if recording is None:
+            return templates.TemplateResponse("index.html", {"request": request, "recordings": [], "error": "Recording not found"})
+
+        duration_min = (recording.duration or 0) // 60
+        r_data = {
+            "id": recording.id,
+            "name": recording.name,
+            "url": recording.url,
+            "start_time": recording.start_time or "",
+            "duration_minutes": duration_min,
+            "trigger_words": recording.trigger_words or "",
+            "status": recording.status,
+            "file_path": recording.file_path,
+            "created_at": recording.created_at or "",
+            "error_message": recording.error_message,
+        }
+
+        segments = session.query(Segment).filter(Segment.recording_id == recording_id).order_by(Segment.start_sec).all()
+        seg_data = []
+        for s in segments:
+            seg_data.append({
+                "start_sec": s.start_sec,
+                "end_sec": s.end_sec,
+                "start_display": _format_ts(s.start_sec),
+                "text": s.text or "",
+            })
+
+        clips = session.query(Clip).filter(Clip.recording_id == recording_id).all()
+        clip_data = []
+        for c in clips:
+            clip_data.append({
+                "id": c.id,
+                "trigger_word": c.trigger_word or "",
+                "start_sec": c.start_sec,
+                "end_sec": c.end_sec,
+                "start_display": c.start_display or _format_ts(c.start_sec),
+                "end_display": c.end_display or _format_ts(c.end_sec),
+                "status": c.status,
+                "llm_reason": c.llm_reason or "",
+            })
+
+        return templates.TemplateResponse("detail.html", {
+            "request": request,
+            "recording": r_data,
+            "segments": seg_data,
+            "clips": clip_data,
+        })
+    finally:
+        session.close()
+
+
+@app.post("/recordings/{recording_id}/start")
+async def start_recording(recording_id: int):
+    from services.recording import record
+    record(recording_id)
+    return RedirectResponse(url=f"/recordings/{recording_id}", status_code=303)
+
+
+@app.post("/recordings/{recording_id}/search")
+async def search_recording(recording_id: int, trigger_word: str = Form(...)):
+    from services.boundary import find_clip_boundary, format_timestamp
+    from services.transcription import search_triggerwords
+
+    session = get_session()
+    try:
+        groups = search_triggerwords(recording_id, [trigger_word])
+
+        for group in groups:
+            segments = [{"start_sec": s["start_sec"], "end_sec": s["end_sec"], "text": s["text"]} for s in group["segments"]]
+            boundary = find_clip_boundary(segments, trigger_word)
+
+            clip = Clip(
+                recording_id=recording_id,
+                trigger_word=trigger_word,
+                start_sec=_parse_ts(boundary.start),
+                end_sec=_parse_ts(boundary.end),
+                start_display=boundary.start,
+                end_display=boundary.end,
+                status="proposed",
+                llm_reason=boundary.reason,
+            )
+            session.add(clip)
+
+        session.commit()
+        return RedirectResponse(url=f"/recordings/{recording_id}", status_code=303)
+    finally:
+        session.close()
+
+
+@app.post("/clips/{clip_id}/update")
+async def update_clip(clip_id: int, start_display: str = Form(...), end_display: str = Form(...)):
+    from services.clip import cut_clip
+
+    session = get_session()
+    try:
+        clip = session.get(Clip, clip_id)
+        if clip is None:
+            return RedirectResponse(url="/", status_code=303)
+
+        clip.start_sec = _parse_ts(start_display)
+        clip.end_sec = _parse_ts(end_display)
+        clip.start_display = start_display
+        clip.end_display = end_display
+        clip.status = "approved"
+        session.commit()
+        session.close()
+
+        cut_clip(clip_id)
+        return RedirectResponse(url=f"/recordings/{clip.recording_id}", status_code=303)
+    finally:
+        session.close()
+
+
+@app.get("/clips/{clip_id}/download")
+async def download_clip(clip_id: int):
+    from services.clip import get_clip_path
+    path = get_clip_path(clip_id)
+    if path and Path(path).exists():
+        return FileResponse(path, media_type="video/mp4", filename=f"clip_{clip_id}.mp4")
+    return RedirectResponse(url="/", status_code=303)
+
+
+@app.get("/recordings/{recording_id}/download")
+async def download_recording(recording_id: int):
+    session = get_session()
+    try:
+        recording = session.get(Recording, recording_id)
+        if recording and recording.file_path and Path(recording.file_path).exists():
+            return FileResponse(recording.file_path, media_type="video/mp2t", filename=f"recording_{recording_id}.ts")
+        return RedirectResponse(url="/", status_code=303)
+    finally:
+        session.close()
+
+
+@app.get("/config", response_class=HTMLResponse)
+async def config_page(request: Request, success: bool = False, error: str = ""):
+    from services.transcription import load_config
+    try:
+        cfg = load_config()
+    except ValueError:
+        cfg = {"api_key": "", "provider": "cortecs", "api_base": "https://api.cortecs.ai/v1", "transcription_model": "whisper-large-v3-turbo", "clipfinder_model": "deepseek-v4-flash", "language": "de"}
+    return templates.TemplateResponse("config.html", {"request": request, "config": cfg, "success": success, "error": error})
+
+
+@app.post("/config")
+async def save_config(
+    provider: str = Form(...),
+    api_key: str = Form(...),
+    transcription_model: str = Form(...),
+    clipfinder_model: str = Form(...),
+    language: str = Form("de"),
+):
+    config_path = Path.home() / ".config" / "automation" / "config.env"
+    config_path.parent.mkdir(parents=True, exist_ok=True)
+
+    api_base = "https://api.cortecs.ai/v1" if provider == "cortecs" else "https://api.openai.com/v1"
+
+    lines = [
+        f"LIVESTREAM_API_KEY={api_key}",
+        f"LIVESTREAM_PROVIDER={provider}",
+        f"LIVESTREAM_API_BASE={api_base}",
+        f"LIVESTREAM_TRANSCRIPTION_MODEL={transcription_model}",
+        f"LIVESTREAM_CLIPFINDER_MODEL={clipfinder_model}",
+        f"LIVESTREAM_LANGUAGE={language}",
+    ]
+
+    existing = config_path.read_text() if config_path.exists() else ""
+    for key in ["LIVESTREAM_API_KEY", "LIVESTREAM_PROVIDER", "LIVESTREAM_API_BASE", "LIVESTREAM_TRANSCRIPTION_MODEL", "LIVESTREAM_CLIPFINDER_MODEL", "LIVESTREAM_LANGUAGE"]:
+        if key + "=" in existing:
+            existing = "\n".join(l for l in existing.splitlines() if not l.startswith(key + "="))
+
+    config_path.write_text(existing.rstrip() + "\n" + "\n".join(lines) + "\n")
+
+    return RedirectResponse(url="/config?success=true", status_code=303)
+
+
+def _format_ts(seconds: float) -> str:
+    total = int(seconds)
+    h = total // 3600
+    m = (total % 3600) // 60
+    s = total % 60
+    return f"{h:02d}:{m:02d}:{s:02d}"
+
+
+def _parse_ts(ts: str) -> float:
+    parts = ts.split(":")
+    if len(parts) != 3:
+        return 0.0
+    return int(parts[0]) * 3600.0 + int(parts[1]) * 60.0 + int(parts[2])

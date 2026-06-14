@@ -1,0 +1,87 @@
+{% extends "base.html" %}
+
+{% block title %}{{ recording.name }} - Livestream Recorder{% endblock %}
+
+{% block content %}
+<h1>{{ recording.name }}</h1>
+
+<div class="card">
+    <h2>Metadaten</h2>
+    <p><strong>URL:</strong> {{ recording.url }}</p>
+    <p><strong>Startzeit:</strong> {{ recording.start_time }}</p>
+    <p><strong>Dauer:</strong> {{ recording.duration_minutes }} Minuten</p>
+    <p><strong>Triggerwörter:</strong> {{ recording.trigger_words }}</p>
+    <p><strong>Status:</strong> <span class="status-badge status-{{ recording.status }}">{{ recording.status }}</span></p>
+    {% if recording.error_message %}
+    <p><strong>Fehler:</strong> {{ recording.error_message }}</p>
+    {% endif %}
+
+    <div style="margin-top: 1rem;">
+        <a href="/recordings/{{ recording.id }}/download" class="btn btn-primary">Rohaufnahme laden</a>
+        {% if recording.status == 'scheduled' %}
+        <form method="POST" action="/recordings/{{ recording.id }}/start" style="display:inline;">
+            <button type="submit" class="btn btn-success">Jetzt aufnehmen</button>
+        </form>
+        {% endif %}
+    </div>
+</div>
+
+{% if recording.status == 'done' or recording.status == 'transcribing' %}
+<div class="card">
+    <h2>Transkript</h2>
+    {% if segments %}
+    <div style="max-height: 400px; overflow-y: auto; font-family: monospace; font-size: 0.9rem; background: #f8f9fa; padding: 1rem; border-radius: 4px;">
+        {% for seg in segments %}
+        <div style="margin-bottom: 0.5rem;">
+            <span style="color: #666;">[{{ seg.start_display }}]</span>
+            {{ seg.text }}
+        </div>
+        {% endfor %}
+    </div>
+    {% else %}
+    <p>Transkript wird geladen...</p>
+    {% endif %}
+</div>
+
+<div class="card">
+    <h2>Clip-Vorschläge</h2>
+    {% if clips %}
+    {% for clip in clips %}
+    <div style="border: 1px solid #ddd; border-radius: 8px; padding: 1rem; margin-bottom: 1rem;">
+        <h3>🔍 "{{ clip.trigger_word }}" — {{ clip.status }}</h3>
+        <p><strong>Start:</strong> <input type="text" value="{{ clip.start_display }}" style="width: 100px;">
+           <strong>Ende:</strong> <input type="text" value="{{ clip.end_display }}" style="width: 100px;"></p>
+        <p><strong>Begründung:</strong> {{ clip.llm_reason }}</p>
+
+        <div style="margin-top: 0.5rem;">
+            {% if clip.status == 'proposed' %}
+            <form method="POST" action="/clips/{{ clip.id }}/update" style="display:inline;">
+                <input type="hidden" name="start_display" value="{{ clip.start_display }}">
+                <input type="hidden" name="end_display" value="{{ clip.end_display }}">
+                <button type="submit" class="btn btn-primary">Clip schneiden</button>
+            </form>
+            {% endif %}
+            {% if clip.status == 'cut' %}
+            <a href="/clips/{{ clip.id }}/download" class="btn btn-success">MP4 laden</a>
+            {% endif %}
+        </div>
+    </div>
+    {% endfor %}
+    {% else %}
+    <p>Keine Clips gefunden. Führen Sie eine Suche durch:</p>
+    {% endif %}
+
+    <form method="POST" action="/recordings/{{ recording.id }}/search">
+        <div class="form-group">
+            <label>Triggerwort suchen</label>
+            <input type="text" name="trigger_word" placeholder="z.B. Maike Finnern">
+        </div>
+        <button type="submit" class="btn btn-primary">Suchen & Clip vorschlagen</button>
+    </form>
+</div>
+{% endif %}
+
+<div style="margin-top: 1rem;">
+    <a href="/" class="btn btn-primary">← Zurück zum Dashboard</a>
+</div>
+{% endblock %}

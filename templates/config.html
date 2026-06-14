@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+
+{% block title %}Config - Livestream Recorder{% endblock %}
+
+{% block content %}
+<h1>Config</h1>
+
+{% if success %}
+<div class="alert alert-success">Config gespeichert!</div>
+{% endif %}
+
+{% if error %}
+<div class="alert alert-error">{{ error }}</div>
+{% endif %}
+
+<div class="card">
+    <h2>API-Einstellungen</h2>
+    <form method="POST" action="/config">
+        <div class="form-group">
+            <label>Provider</label>
+            <select name="provider">
+                <option value="cortecs" {% if config.provider == 'cortecs' %}selected{% endif %}>Cortecs</option>
+                <option value="openai" {% if config.provider == 'openai' %}selected{% endif %}>OpenAI</option>
+            </select>
+        </div>
+        
+        <div class="form-group">
+            <label>API-Key</label>
+            <input type="password" name="api_key" value="{{ config.api_key }}" placeholder="sk-...">
+        </div>
+        
+        <div class="form-group">
+            <label>Transcription-Modell</label>
+            <input type="text" name="transcription_model" value="{{ config.transcription_model }}" placeholder="whisper-large-v3-turbo">
+        </div>
+        
+        <div class="form-group">
+            <label>Clipfinder-Modell</label>
+            <input type="text" name="clipfinder_model" value="{{ config.clipfinder_model }}" placeholder="deepseek-v4-flash">
+        </div>
+        
+        <div class="form-group">
+            <label>Sprache</label>
+            <input type="text" name="language" value="{{ config.language }}" placeholder="de">
+        </div>
+        
+        <button type="submit" class="btn btn-primary">Speichern</button>
+    </form>
+</div>
+
+<div class="card">
+    <h2>Info</h2>
+    <p>Config wird in <code>~/.config/automation/config.env</code> gespeichert.</p>
+    <p>Aktuelle API-URL: <code>{{ config.api_base }}</code></p>
+</div>
+{% endblock %}

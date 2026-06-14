@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+
+{% block title %}Dashboard - Livestream Recorder{% endblock %}
+
+{% block content %}
+<h1>Livestream Recorder</h1>
+
+<div class="card">
+    <h2>Neue Aufnahme</h2>
+    <form method="POST" action="/recordings">
+        <div class="form-group">
+            <label>Name</label>
+            <input type="text" name="name" required placeholder="z.B. ARD Morgenmagazin 15.06.">
+        </div>
+        <div class="form-group">
+            <label>HLS-Stream URL</label>
+            <input type="url" name="url" required placeholder="https://daserste-live.ard-mcdn.de/daserste/live/hls/de/master.m3u8">
+        </div>
+        <div class="form-group">
+            <label>Startzeit (HH:MM)</label>
+            <input type="time" name="start_time" required>
+        </div>
+        <div class="form-group">
+            <label>Dauer (Minuten)</label>
+            <input type="number" name="duration_minutes" required min="1" value="210">
+        </div>
+        <div class="form-group">
+            <label>Triggerwörter (kommasepariert)</label>
+            <input type="text" name="trigger_words" required placeholder="Maike Finnern, GEW, Bildung">
+        </div>
+        <button type="submit" class="btn btn-primary">Aufnahme planen</button>
+    </form>
+</div>
+
+<div class="card">
+    <h2>Aufnahmen</h2>
+    {% if recordings %}
+    <table>
+        <thead>
+            <tr>
+                <th>Name</th>
+                <th>Startzeit</th>
+                <th>Dauer</th>
+                <th>Triggerwörter</th>
+                <th>Status</th>
+                <th>Aktionen</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for r in recordings %}
+            <tr>
+                <td><a href="/recordings/{{ r.id }}">{{ r.name }}</a></td>
+                <td>{{ r.start_time }}</td>
+                <td>{{ r.duration_minutes }} Min</td>
+                <td>{{ r.trigger_words }}</td>
+                <td><span class="status-badge status-{{ r.status }}">{{ r.status }}</span></td>
+                <td>
+                    <a href="/recordings/{{ r.id }}" class="btn btn-primary">Details</a>
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    {% else %}
+    <p>Keine Aufnahmen vorhanden.</p>
+    {% endif %}
+</div>
+{% endblock %}
