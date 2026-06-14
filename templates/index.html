@@ -17,8 +17,15 @@
             <input type="text" name="name" required placeholder="z.B. ARD Morgenmagazin 15.06.">
         </div>
         <div class="form-group">
+            <label>Sender</label>
+            <div style="display: flex; gap: 0.5rem;">
+                <input type="text" id="station-name" placeholder="z.B. Das Erste, ZDF, phoenix" style="flex: 1;">
+                <button type="button" class="btn btn-primary" onclick="findStation()">Suchen</button>
+            </div>
+        </div>
+        <div class="form-group">
             <label>HLS-Stream URL</label>
-            <input type="url" name="url" required placeholder="https://daserste-live.ard-mcdn.de/daserste/live/hls/de/master.m3u8">
+            <input type="url" name="url" id="stream-url" required placeholder="https://daserste-live.ard-mcdn.de/daserste/live/hls/de/master.m3u8">
         </div>
         <div class="form-group">
             <label>Startzeit (HH:MM)</label>
@@ -69,4 +76,27 @@
     <p>Keine Aufnahmen vorhanden.</p>
     {% endif %}
 </div>
+
+<script>
+function findStation() {
+    var name = document.getElementById('station-name').value;
+    if (!name) {
+        alert('Bitte Sendername eingeben');
+        return;
+    }
+    
+    fetch('/api/find-station?name=' + encodeURIComponent(name))
+        .then(function(response) { return response.json(); })
+        .then(function(data) {
+            if (data.url) {
+                document.getElementById('stream-url').value = data.url;
+            } else {
+                alert('Sender "' + name + '" nicht gefunden. URL manuell eingeben.');
+            }
+        })
+        .catch(function(err) {
+            alert('Fehler bei der Suche: ' + err);
+        });
+}
+</script>
 {% endblock %}

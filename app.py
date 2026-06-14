@@ -266,6 +266,18 @@ async def start_recording(recording_id: int):
     return RedirectResponse(url=f"/recordings/{recording_id}", status_code=303)
 
 
+@app.get("/api/find-station")
+async def find_station(name: str):
+    """Sucht Sender-URL in Free-TV/IPTV Repo."""
+    from services.recording import find_station
+    import json
+
+    url = find_station(name)
+    if url:
+        return {"url": url}
+    return {"url": None, "error": f"Sender '{name}' nicht gefunden"}
+
+
 @app.post("/recordings/{recording_id}/retranscribe")
 async def retranscribe(recording_id: int):
     from services.transcription import transcribe, auto_search_and_clips

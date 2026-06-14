@@ -3,6 +3,7 @@ import os
 import datetime
 from pathlib import Path
 
+import httpx
 from sqlalchemy import create_engine
 from sqlalchemy.orm import Session
 
@@ -10,6 +11,8 @@ from models import SYNC_DATABASE_URL as DATABASE_URL, Recording
 BASE_DIR = Path.home() / "github" / "livestream-recorder"
 LOG_DIR = BASE_DIR / "logs"
 OUTPUT_DIR = Path.home() / "tmp"
+
+STATION_URL = "https://raw.githubusercontent.com/Free-TV/IPTV/master/playlists/playlist_germany.m3u8"
 
 
 def format_duration(seconds: int) -> str:
@@ -128,3 +131,34 @@ def extract_audio(ts_path: str) -> str:
         raise RuntimeError(f"ffmpeg audio extraction failed (rc={result.returncode})")
 
     return str(aac_path)
+
+
+def find_station(name: str) -> str | None:
+    """Sucht Sender-URL in Free-TV/IPTV Repo. Gibt URL zurück oder None."""
+    try:
+        resp = httpx.get(STATION_URL, timeout=10, follow_redirects=True)
+        resp.raise_for_status()
+
+        lines = resp.text.split('\n')
+        name_lower = name.lower().strip()
+
+        for i, line in enumerate(lines):
+            if 'tvg-name="' in line.lower():
+                # Extrahiere tvg-name
+                start = line.lower().find('tvg-name="') + 10
+                end = line.find('"', start)
+                if start > 9 and end > start:
+                    tvg_name = line[start:end].lower().strip()
+                    # Prüfe ob Name übereinstimmt
+                    if name_lower in tvg_name or tvg_name in name_lower:
+                        # Nächste Zeile ist die URL
+                        if i + 1 < len(lines):
+                            url = lines[i + 1].strip()
+                            if url.startswith('http'):
+                                return url
+
+        return None
+
+    except Exception as e:
+        print(f"[ERROR] find_station failed: {e}", flush=True)
+        return None
