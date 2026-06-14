@@ -1,14 +1,10 @@
-import os
-import subprocess
 from pathlib import Path
-from typing import Optional
 
-from fastapi import FastAPI, Form, Request, UploadFile
+from fastapi import FastAPI, Form, Request
 from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from jinja2 import Environment, FileSystemLoader
-from starlette.responses import HTMLResponse
-from sqlalchemy import create_engine, text
+from sqlalchemy import create_engine
 from sqlalchemy.orm import Session
 
 from models import Clip, Recording, Segment, init_db, SYNC_DATABASE_URL as DATABASE_URL
@@ -203,7 +199,6 @@ async def update_clip(clip_id: int, start_display: str = Form(...), end_display:
         clip.end_display = end_display
         clip.status = "approved"
         session.commit()
-        session.close()
 
         cut_clip(clip_id)
         return RedirectResponse(url=f"/recordings/{clip.recording_id}", status_code=303)
@@ -220,6 +215,21 @@ async def download_clip(clip_id: int):
     return RedirectResponse(url="/", status_code=303)
 
 
+@app.post("/clips/{clip_id}/delete")
+async def delete_clip(clip_id: int):
+    from services.clip import delete_clip
+    session = get_session()
+    try:
+        clip = session.get(Clip, clip_id)
+        recording_id = clip.recording_id if clip else None
+        delete_clip(clip_id)
+        if recording_id:
+            return RedirectResponse(url=f"/recordings/{recording_id}", status_code=303)
+        return RedirectResponse(url="/", status_code=303)
+    finally:
+        session.close()
+
+
 @app.get("/recordings/{recording_id}/download")
 async def download_recording(recording_id: int):
     session = get_session()
@@ -227,6 +237,32 @@ async def download_recording(recording_id: int):
         recording = session.get(Recording, recording_id)
         if recording and recording.file_path and Path(recording.file_path).exists():
             return FileResponse(recording.file_path, media_type="video/mp2t", filename=f"recording_{recording_id}.ts")
+        return RedirectResponse(url="/", status_code=303)
+    finally:
+        session.close()
+
+
+@app.post("/recordings/{recording_id}/delete")
+async def delete_recording(recording_id: int):
+    session = get_session()
+    try:
+        recording = session.get(Recording, recording_id)
+        if recording:
+            if recording.file_path:
+                p = Path(recording.file_path)
+                if p.exists():
+                    p.unlink()
+                aac = p.with_suffix(".aac")
+                if aac.exists():
+                    aac.unlink()
+            for clip in session.query(Clip).filter(Clip.recording_id == recording_id).all():
+                if clip.file_path:
+                    cp = Path(clip.file_path)
+                    if cp.exists():
+                        cp.unlink()
+                session.delete(clip)
+            session.delete(recording)
+            session.commit()
         return RedirectResponse(url="/", status_code=303)
     finally:
         session.close()
@@ -266,8 +302,7 @@ async def save_config(
 
     existing = config_path.read_text() if config_path.exists() else ""
     for key in ["LIVESTREAM_API_KEY", "LIVESTREAM_PROVIDER", "LIVESTREAM_API_BASE", "LIVESTREAM_TRANSCRIPTION_MODEL", "LIVESTREAM_CLIPFINDER_MODEL", "LIVESTREAM_LANGUAGE"]:
-        if key + "=" in existing:
-            existing = "\n".join(l for l in existing.splitlines() if not l.startswith(key + "="))
+        existing = "\n".join(l for l in existing.splitlines() if not l.startswith(key + "="))
 
     config_path.write_text(existing.rstrip() + "\n" + "\n".join(lines) + "\n")
 

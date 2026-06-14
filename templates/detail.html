@@ -23,6 +23,9 @@
             <button type="submit" class="btn btn-success">Jetzt aufnehmen</button>
         </form>
         {% endif %}
+        <form method="POST" action="/recordings/{{ recording.id }}/delete" style="display:inline;" onsubmit="return confirm('Recording wirklich löschen?')">
+            <button type="submit" class="btn btn-danger">Löschen</button>
+        </form>
     </div>
 </div>
 
@@ -64,6 +67,9 @@
             {% if clip.status == 'cut' %}
             <a href="/clips/{{ clip.id }}/download" class="btn btn-success">MP4 laden</a>
             {% endif %}
+            <form method="POST" action="/clips/{{ clip.id }}/delete" style="display:inline;" onsubmit="return confirm('Clip wirklich löschen?')">
+                <button type="submit" class="btn btn-danger">Löschen</button>
+            </form>
         </div>
     </div>
     {% endfor %}

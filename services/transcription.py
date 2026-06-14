@@ -105,6 +105,12 @@ def transcribe(recording_id: int) -> list[dict]:
 
     except Exception as e:
         session.rollback()
+        try:
+            recording.status = "error"
+            recording.error_message = str(e)
+            session.commit()
+        except Exception:
+            session.rollback()
         print(f"[ERROR] Transcription failed for recording {recording_id}: {e}", flush=True)
         return []
 
