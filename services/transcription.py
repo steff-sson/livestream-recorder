@@ -212,9 +212,9 @@ def _build_group(word: str, segs: list[dict]) -> dict:
 
 
 def auto_search_and_clips(recording_id: int) -> list[dict]:
-    """Sucht Triggerwörter und erstellt Clip-Vorschläge. Gibt erstellte Clips zurück."""
+    """LLM-gestützte Suche nach Triggerwörtern. Erstellt Clip-Vorschläge."""
     from models import Clip
-    from services.boundary import find_clip_boundary, parse_timestamp
+    from services.boundary import format_timestamp
 
     session = _get_session()
     try:
@@ -226,25 +226,42 @@ def auto_search_and_clips(recording_id: int) -> list[dict]:
         if not trigger_words:
             return []
 
-        groups = search_triggerwords(recording_id, trigger_words)
         clips = []
 
-        for group in groups:
-            segments = [{"start_sec": s["start_sec"], "end_sec": s["end_sec"], "text": s["text"]} for s in group["segments"]]
-            boundary = find_clip_boundary(segments, group["trigger_word"])
+        for word in trigger_words:
+            result = search_with_llm(recording_id, word)
 
-            clip = Clip(
-                recording_id=recording_id,
-                trigger_word=group["trigger_word"],
-                start_sec=parse_timestamp(boundary.start),
-                end_sec=parse_timestamp(boundary.end),
-                start_display=boundary.start,
-                end_display=boundary.end,
-                status="proposed",
-                llm_reason=boundary.reason,
-            )
-            session.add(clip)
-            clips.append(clip)
+            if result:
+                clip = Clip(
+                    recording_id=recording_id,
+                    trigger_word=result["trigger_word"],
+                    start_sec=max(0, result["start_sec"] - 5),
+                    end_sec=result["end_sec"] + 5,
+                    start_display=format_timestamp(max(0, result["start_sec"] - 5)),
+                    end_display=format_timestamp(result["end_sec"] + 5),
+                    status="proposed",
+                    llm_reason=result["reason"],
+                )
+                session.add(clip)
+                clips.append(clip)
+            else:
+                groups = search_triggerwords(recording_id, [word])
+                for group in groups:
+                    from services.boundary import find_clip_boundary, parse_timestamp
+                    segments = [{"start_sec": s["start_sec"], "end_sec": s["end_sec"], "text": s["text"]} for s in group["segments"]]
+                    boundary = find_clip_boundary(segments, word)
+                    clip = Clip(
+                        recording_id=recording_id,
+                        trigger_word=word,
+                        start_sec=max(0, parse_timestamp(boundary.start) - 5),
+                        end_sec=parse_timestamp(boundary.end) + 5,
+                        start_display=format_timestamp(max(0, parse_timestamp(boundary.start) - 5)),
+                        end_display=format_timestamp(parse_timestamp(boundary.end) + 5),
+                        status="proposed",
+                        llm_reason=boundary.reason,
+                    )
+                    session.add(clip)
+                    clips.append(clip)
 
         session.commit()
         print(f"[INFO] Created {len(clips)} clip proposals for recording {recording_id}", flush=True)
@@ -291,7 +308,10 @@ def search_with_llm(recording_id: int, query: str) -> dict | None:
         prompt = (
             f'Du hast folgendes Transkript einer deutschen TV-Sendung:\n\n'
             f"{transcript_text}\n\n"
-            f'Finde den Abschnitt, der am besten zur Anfrage passt: "{query}"\n\n'
+            f'Finde die genaue Szene zum Suchbegriff: "{query}"\n\n'
+            f'Prüfe ob der Anfang (Anmoderation, erster Satz, Themeneinführung) '
+            f'und das Ende (Verabschiedung, Themenwechsel, nächster Beitrag) '
+            f'komplett enthalten sind. Schneide NICHT mitten in einer Szene ab.\n\n'
             f"Antworte NUR mit einem JSON-Objekt:\n"
             f'{{"start": "HH:MM:SS", "end": "HH:MM:SS", "reason": "Kurze Begründung"}}'
         )

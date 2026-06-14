@@ -287,27 +287,25 @@ async def retranscribe(recording_id: int):
 @app.post("/recordings/{recording_id}/search")
 async def search_recording(recording_id: int, trigger_word: str = Form(...)):
     from services.transcription import search_with_llm, search_triggerwords
-    from services.boundary import find_clip_boundary
+    from services.boundary import find_clip_boundary, format_timestamp, parse_timestamp
 
     session = get_session()
     try:
-        # Versuche zuerst LLM-Suche
         result = search_with_llm(recording_id, trigger_word)
 
         if result:
             clip = Clip(
                 recording_id=recording_id,
                 trigger_word=result["trigger_word"],
-                start_sec=result["start_sec"],
-                end_sec=result["end_sec"],
-                start_display=result["start_display"],
-                end_display=result["end_display"],
+                start_sec=max(0, result["start_sec"] - 5),
+                end_sec=result["end_sec"] + 5,
+                start_display=format_timestamp(max(0, result["start_sec"] - 5)),
+                end_display=format_timestamp(result["end_sec"] + 5),
                 status="proposed",
                 llm_reason=result["reason"],
             )
             session.add(clip)
         else:
-            # Fallback: Wort-basierte Suche
             groups = search_triggerwords(recording_id, [trigger_word])
             for group in groups:
                 segments = [{"start_sec": s["start_sec"], "end_sec": s["end_sec"], "text": s["text"]} for s in group["segments"]]
@@ -315,10 +313,10 @@ async def search_recording(recording_id: int, trigger_word: str = Form(...)):
                 clip = Clip(
                     recording_id=recording_id,
                     trigger_word=trigger_word,
-                    start_sec=_parse_ts(boundary.start),
-                    end_sec=_parse_ts(boundary.end),
-                    start_display=boundary.start,
-                    end_display=boundary.end,
+                    start_sec=max(0, parse_timestamp(boundary.start) - 5),
+                    end_sec=parse_timestamp(boundary.end) + 5,
+                    start_display=format_timestamp(max(0, parse_timestamp(boundary.start) - 5)),
+                    end_display=format_timestamp(parse_timestamp(boundary.end) + 5),
                     status="proposed",
                     llm_reason=boundary.reason,
                 )
@@ -337,14 +335,14 @@ async def update_clip(clip_id: int, start_display: str = Form(...), end_display:
     session = get_session()
     try:
         clip = session.get(Clip, clip_id)
-        if clip is None:
+        if clip is None or clip.status not in ['proposed', 'cut']:
             return RedirectResponse(url="/", status_code=303)
 
         clip.start_sec = _parse_ts(start_display)
         clip.end_sec = _parse_ts(end_display)
         clip.start_display = start_display
         clip.end_display = end_display
-        clip.status = "approved"
+        clip.status = "proposed"
         session.commit()
 
         cut_clip(clip_id)

@@ -60,11 +60,13 @@
         <p><strong>Begründung:</strong> {{ clip.llm_reason }}</p>
 
         <div style="margin-top: 0.5rem;">
-            {% if clip.status == 'proposed' %}
+            {% if clip.status in ['proposed', 'cut'] %}
             <form method="POST" action="/clips/{{ clip.id }}/update" style="display:inline;">
                 <input type="hidden" name="start_display" value="{{ clip.start_display }}">
                 <input type="hidden" name="end_display" value="{{ clip.end_display }}">
-                <button type="submit" class="btn btn-primary">Clip schneiden</button>
+                <button type="submit" class="btn btn-primary">
+                    {% if clip.status == 'proposed' %}Clip schneiden{% else %}Neu schneiden{% endif %}
+                </button>
             </form>
             {% endif %}
             {% if clip.status == 'cut' %}
@@ -80,10 +82,11 @@
     <p>Keine Clips gefunden. Führen Sie eine Suche durch:</p>
     {% endif %}
 
-    <form method="POST" action="/recordings/{{ recording.id }}/search">
+    <form method="POST" action="/recordings/{{ recording.id }}/search"
+          onsubmit="var b=this.querySelector('button'); if(b){b.textContent='Suche läuft...'; b.disabled=true;}">
         <div class="form-group">
             <label>Triggerwort suchen</label>
-            <input type="text" name="trigger_word" placeholder="z.B. Maike Finnern">
+            <input type="text" name="trigger_word" placeholder="z.B. Maike Finnern" required>
         </div>
         <button type="submit" class="btn btn-primary">Suchen & Clip vorschlagen</button>
     </form>
