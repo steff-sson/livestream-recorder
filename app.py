@@ -1,5 +1,6 @@
 from pathlib import Path
 
+import httpx
 from fastapi import FastAPI, Form, Request
 from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
@@ -70,6 +71,25 @@ async def create_recording(
     duration_minutes: int = Form(...),
     trigger_words: str = Form(...),
 ):
+    error = validate_stream_url(url)
+    if error:
+        session = get_session()
+        try:
+            recordings = session.query(Recording).order_by(Recording.created_at.desc()).all()
+            data = []
+            for r in recordings:
+                duration_min = (r.duration or 0) // 60
+                data.append({
+                    "id": r.id, "name": r.name, "url": r.url,
+                    "start_time": r.start_time or "", "duration_minutes": duration_min,
+                    "trigger_words": r.trigger_words or "", "status": r.status,
+                    "file_path": r.file_path, "created_at": r.created_at or "",
+                    "error_message": r.error_message,
+                })
+            return render("index.html", {"request": Request, "recordings": data, "url_error": error})
+        finally:
+            session.close()
+
     session = get_session()
     try:
         duration_sec = duration_minutes * 60
@@ -87,6 +107,26 @@ async def create_recording(
         return RedirectResponse(url=f"/recordings/{recording_id}", status_code=303)
     finally:
         session.close()
+
+
+def validate_stream_url(url: str) -> str | None:
+    """Prüft ob die URL ein gültiger HLS-Stream ist. Gibt Fehlermeldung zurück oder None."""
+    if not url.startswith(("http://", "https://")):
+        return "URL muss mit http:// oder https:// beginnen."
+    try:
+        resp = httpx.head(url, timeout=10, follow_redirects=True)
+        ct = resp.headers.get("content-type", "")
+        if resp.status_code >= 400:
+            return f"URL nicht erreichbar (HTTP {resp.status_code})."
+        if "mpegurl" not in ct and "m3u8" not in ct and "octet-stream" not in ct:
+            return f"URL ist kein HLS-Stream (Content-Type: {ct}). Erwartet: application/vnd.apple.mpegurl oder application/x-mpegurl."
+    except httpx.ConnectError:
+        return "Verbindung zur URL fehlgeschlagen."
+    except httpx.TimeoutException:
+        return "URL antwortet nicht (Timeout)."
+    except Exception as e:
+        return f"URL-Prüfung fehlgeschlagen: {e}"
+    return None
 
 
 @app.get("/recordings/{recording_id}", response_class=HTMLResponse)
