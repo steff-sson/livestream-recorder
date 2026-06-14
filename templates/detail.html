@@ -29,7 +29,7 @@
     </div>
 </div>
 
-{% if recording.status == 'done' or recording.status == 'transcribing' %}
+{% if recording.status in ['done', 'transcribing', 'transcribed'] %}
 <div class="card">
     <h2>Transkript</h2>
     {% if segments %}
