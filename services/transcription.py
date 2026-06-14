@@ -16,7 +16,7 @@ def load_config() -> dict:
         "language": "de",
         "provider": "cortecs",
         "api_base": "https://api.cortecs.ai/v1",
-        "transcription_model": "whisper-large-v3-turbo",
+        "transcription_model": "voxtral-mini-transcribe-2602",
         "clipfinder_model": "deepseek-v4-flash",
     }
 
@@ -81,12 +81,37 @@ def transcribe(recording_id: int) -> list[dict]:
                 data={
                     "model": cfg["transcription_model"],
                     "language": cfg["language"],
+                    "response_format": "verbose_json",
+                    "timestamp_granularities": "word",
                 },
                 timeout=1800,
             )
 
         response.raise_for_status()
-        segments = response.json().get("segments", [])
+        data = response.json()
+        raw_segments = data.get("segments", [])
+
+        # Voxtral liefert Word-Level Segmente mit start/end/text
+        # Filtere Full-Text-Segmente heraus (Dauer > 10s = kein Word-Level)
+        segments = []
+        for seg in raw_segments:
+            if seg.get("start") is not None and seg.get("text"):
+                start = float(seg["start"])
+                end = float(seg["end"])
+                duration = end - start
+                # Nur Word-Level Segmente (< 10s Dauer) behalten
+                if duration < 10.0:
+                    segments.append({
+                        "start": start,
+                        "end": end,
+                        "text": seg["text"].strip(),
+                    })
+
+        # Fallback: Wenn keine Segmente aber Text vorhanden
+        if not segments and data.get("text"):
+            full_text = data["text"].strip()
+            if full_text:
+                segments = [{"start": 0.0, "end": 0.0, "text": full_text}]
 
         for seg in segments:
             db_seg = Segment(

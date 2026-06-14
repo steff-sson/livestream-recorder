@@ -406,7 +406,7 @@ async def config_page(request: Request, success: bool = False, error: str = ""):
     try:
         cfg = load_config()
     except ValueError:
-        cfg = {"api_key": "", "provider": "cortecs", "api_base": "https://api.cortecs.ai/v1", "transcription_model": "whisper-large-v3-turbo", "clipfinder_model": "deepseek-v4-flash", "language": "de"}
+        cfg = {"api_key": "", "provider": "cortecs", "api_base": "https://api.cortecs.ai/v1", "transcription_model": "voxtral-mini-transcribe-2602", "clipfinder_model": "deepseek-v4-flash", "language": "de"}
     return render("config.html", {"request": request, "config": cfg, "success": success, "error": error})
 
 
