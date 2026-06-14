@@ -266,6 +266,24 @@ async def start_recording(recording_id: int):
     return RedirectResponse(url=f"/recordings/{recording_id}", status_code=303)
 
 
+@app.post("/recordings/{recording_id}/retranscribe")
+async def retranscribe(recording_id: int):
+    from services.transcription import transcribe, auto_search_and_clips
+
+    session = get_session()
+    try:
+        recording = session.get(Recording, recording_id)
+        if recording:
+            recording.status = "done"
+            session.commit()
+    finally:
+        session.close()
+
+    transcribe(recording_id)
+    auto_search_and_clips(recording_id)
+    return RedirectResponse(url=f"/recordings/{recording_id}", status_code=303)
+
+
 @app.post("/recordings/{recording_id}/search")
 async def search_recording(recording_id: int, trigger_word: str = Form(...)):
     from services.boundary import find_clip_boundary, format_timestamp

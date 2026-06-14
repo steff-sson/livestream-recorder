@@ -173,3 +173,51 @@ def _build_group(word: str, segs: list[dict]) -> dict:
         "suggested_start": segs[0]["start_sec"],
         "suggested_end": segs[-1]["end_sec"],
     }
+
+
+def auto_search_and_clips(recording_id: int) -> list[dict]:
+    """Sucht Triggerwörter und erstellt Clip-Vorschläge. Gibt erstellte Clips zurück."""
+    from models import Clip
+    from services.boundary import find_clip_boundary, parse_timestamp
+
+    session = _get_session()
+    try:
+        recording = session.get(Recording, recording_id)
+        if not recording or not recording.trigger_words:
+            return []
+
+        trigger_words = [w.strip() for w in recording.trigger_words.split(",") if w.strip()]
+        if not trigger_words:
+            return []
+
+        groups = search_triggerwords(recording_id, trigger_words)
+        clips = []
+
+        for group in groups:
+            segments = [{"start_sec": s["start_sec"], "end_sec": s["end_sec"], "text": s["text"]} for s in group["segments"]]
+            boundary = find_clip_boundary(segments, group["trigger_word"])
+
+            clip = Clip(
+                recording_id=recording_id,
+                trigger_word=group["trigger_word"],
+                start_sec=parse_timestamp(boundary.start),
+                end_sec=parse_timestamp(boundary.end),
+                start_display=boundary.start,
+                end_display=boundary.end,
+                status="proposed",
+                llm_reason=boundary.reason,
+            )
+            session.add(clip)
+            clips.append(clip)
+
+        session.commit()
+        print(f"[INFO] Created {len(clips)} clip proposals for recording {recording_id}", flush=True)
+        return clips
+
+    except Exception as e:
+        session.rollback()
+        print(f"[ERROR] auto_search_and_clips failed for recording {recording_id}: {e}", flush=True)
+        return []
+
+    finally:
+        session.close()

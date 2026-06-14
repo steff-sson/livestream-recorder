@@ -76,6 +76,17 @@ def record(recording_id: int) -> None:
         session.commit()
         print(f"[INFO] Recording {recording_id}: done → {output_path}", flush=True)
 
+        # Auto-Transkription + Clip-Suche
+        try:
+            from services.transcription import transcribe, auto_search_and_clips
+            print(f"[INFO] Recording {recording_id}: starting auto-transcription", flush=True)
+            transcribe(recording_id)
+            print(f"[INFO] Recording {recording_id}: starting auto clip search", flush=True)
+            auto_search_and_clips(recording_id)
+            print(f"[INFO] Recording {recording_id}: auto-processing complete", flush=True)
+        except Exception as e:
+            print(f"[ERROR] Recording {recording_id}: auto-processing failed: {e}", flush=True)
+
     except subprocess.TimeoutExpired:
         recording.status = "error"
         recording.error_message = f"ffmpeg timeout after {timeout}s"

@@ -43,6 +43,9 @@
     </div>
     {% else %}
     <p>Transkript wird geladen...</p>
+    <form method="POST" action="/recordings/{{ recording.id }}/retranscribe" style="margin-top: 1rem;">
+        <button type="submit" class="btn btn-primary">Transkribieren</button>
+    </form>
     {% endif %}
 </div>
 
