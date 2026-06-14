@@ -1,4 +1,7 @@
 from pathlib import Path
+import asyncio
+import subprocess
+import datetime
 
 import httpx
 from fastapi import FastAPI, Form, Request
@@ -36,6 +39,37 @@ def get_session() -> Session:
 async def startup():
     Path(DATABASE_URL.split("///", 1)[1]).parent.mkdir(parents=True, exist_ok=True)
     await init_db()
+    asyncio.create_task(schedule_checker())
+
+
+async def schedule_checker():
+    """Prüft alle 30s ob eine scheduled Recording gestartet werden soll."""
+    while True:
+        await asyncio.sleep(30)
+        try:
+            engine = create_engine(DATABASE_URL)
+            session = Session(engine)
+            now = datetime.datetime.now()
+            today = now.strftime("%Y-%m-%d")
+            recordings = session.query(Recording).filter(Recording.status == "scheduled").all()
+            for r in recordings:
+                if not r.start_time:
+                    continue
+                try:
+                    hour, minute = r.start_time.split(":")
+                    scheduled = datetime.datetime.strptime(f"{today} {hour}:{minute}", "%Y-%m-%d %H:%M")
+                except (ValueError, AttributeError):
+                    continue
+                if scheduled <= now:
+                    r.status = "recording"
+                    session.commit()
+                    from services.recording import record
+                    import threading
+                    t = threading.Thread(target=record, args=(r.id,), daemon=True)
+                    t.start()
+            session.close()
+        except Exception as e:
+            print(f"[ERROR] schedule_checker: {e}", flush=True)
 
 
 @app.get("/", response_class=HTMLResponse)
@@ -104,9 +138,42 @@ async def create_recording(
         session.add(recording)
         session.commit()
         recording_id = recording.id
+
+        schedule_recording(recording_id, start_time, duration_sec)
+
         return RedirectResponse(url=f"/recordings/{recording_id}", status_code=303)
     finally:
         session.close()
+
+
+def schedule_recording(recording_id: int, start_time: str, duration_sec: int):
+    """Plant die Aufnahme via at oder startet sofort wenn Startzeit schon vorbei."""
+    now = datetime.datetime.now()
+    today = now.strftime("%Y-%m-%d")
+
+    try:
+        hour, minute = start_time.split(":")
+        scheduled = datetime.datetime.strptime(f"{today} {hour}:{minute}", "%Y-%m-%d %H:%M")
+    except (ValueError, AttributeError):
+        return
+
+    if scheduled <= now:
+        return
+
+    at_time = scheduled.strftime("%H:%M")
+    cmd = (
+        f'curl -s -X POST http://localhost:8500/recordings/{recording_id}/start &'
+    )
+    try:
+        subprocess.run(
+            ["at", at_time],
+            input=cmd,
+            text=True,
+            timeout=5,
+            capture_output=True,
+        )
+    except FileNotFoundError:
+        pass
 
 
 def validate_stream_url(url: str) -> str | None:
