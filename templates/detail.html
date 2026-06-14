@@ -55,21 +55,28 @@
     {% for clip in clips %}
     <div style="border: 1px solid #ddd; border-radius: 8px; padding: 1rem; margin-bottom: 1rem;">
         <h3>🔍 "{{ clip.trigger_word }}" — {{ clip.status }}</h3>
-        <p><strong>Start:</strong> <input type="text" name="start_display" value="{{ clip.start_display }}" style="width: 100px;">
-           <strong>Ende:</strong> <input type="text" name="end_display" value="{{ clip.end_display }}" style="width: 100px;"></p>
-        <p><strong>Begründung:</strong> {{ clip.llm_reason }}</p>
 
-        <div style="margin-top: 0.5rem;">
-            {% if clip.status in ['proposed', 'cut'] %}
-            <form method="POST" action="/clips/{{ clip.id }}/update" style="display:inline;">
+        {% if clip.status in ['proposed', 'cut'] %}
+        <form method="POST" action="/clips/{{ clip.id }}/update">
+            <p><strong>Start:</strong> <input type="text" name="start_display" value="{{ clip.start_display }}" style="width: 100px;">
+               <strong>Ende:</strong> <input type="text" name="end_display" value="{{ clip.end_display }}" style="width: 100px;"></p>
+            <p><strong>Begründung:</strong> {{ clip.llm_reason }}</p>
+            <div style="margin-top: 0.5rem;">
                 <button type="submit" class="btn btn-primary">
                     {% if clip.status == 'proposed' %}Clip schneiden{% else %}Neu schneiden{% endif %}
                 </button>
-            </form>
-            {% endif %}
-            {% if clip.status == 'cut' %}
-            <a href="/clips/{{ clip.id }}/download" class="btn btn-success">MP4 laden</a>
-            {% endif %}
+                {% if clip.status == 'cut' %}
+                <a href="/clips/{{ clip.id }}/download" class="btn btn-success">MP4 laden</a>
+                {% endif %}
+            </div>
+        </form>
+        {% else %}
+        <p><strong>Start:</strong> {{ clip.start_display }}
+           <strong>Ende:</strong> {{ clip.end_display }}</p>
+        <p><strong>Begründung:</strong> {{ clip.llm_reason }}</p>
+        {% endif %}
+
+        <div style="margin-top: 0.5rem;">
             <form method="POST" action="/clips/{{ clip.id }}/delete" style="display:inline;" onsubmit="return confirm('Clip wirklich löschen?')">
                 <button type="submit" class="btn btn-danger">Löschen</button>
             </form>
