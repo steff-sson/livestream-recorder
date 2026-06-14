@@ -93,7 +93,7 @@ def transcribe(recording_id: int) -> list[dict]:
 
         # Voxtral liefert Word-Level Segmente mit start/end/text
         # Filtere Full-Text-Segmente heraus (Dauer > 10s = kein Word-Level)
-        segments = []
+        word_segments = []
         for seg in raw_segments:
             if seg.get("start") is not None and seg.get("text"):
                 start = float(seg["start"])
@@ -101,11 +101,22 @@ def transcribe(recording_id: int) -> list[dict]:
                 duration = end - start
                 # Nur Word-Level Segmente (< 10s Dauer) behalten
                 if duration < 10.0:
-                    segments.append({
+                    word_segments.append({
                         "start": start,
                         "end": end,
                         "text": seg["text"].strip(),
                     })
+
+        # Subtitle-Style Gruppierung: 10 Wörter pro Segment
+        WORDS_PER_SEGMENT = 10
+        segments = []
+        for i in range(0, len(word_segments), WORDS_PER_SEGMENT):
+            chunk = word_segments[i:i + WORDS_PER_SEGMENT]
+            segments.append({
+                "start": chunk[0]["start"],
+                "end": chunk[-1]["end"],
+                "text": " ".join(s["text"] for s in chunk),
+            })
 
         # Fallback: Wenn keine Segmente aber Text vorhanden
         if not segments and data.get("text"):
@@ -243,6 +254,82 @@ def auto_search_and_clips(recording_id: int) -> list[dict]:
         session.rollback()
         print(f"[ERROR] auto_search_and_clips failed for recording {recording_id}: {e}", flush=True)
         return []
+
+    finally:
+        session.close()
+
+
+def search_with_llm(recording_id: int, query: str) -> dict | None:
+    """LLM-gestützte Suche im Transkript. Gibt Clip-Vorschlag zurück oder None."""
+    import re
+    import httpx
+    from services.boundary import format_timestamp, parse_timestamp, ClipBoundary
+
+    session = _get_session()
+    try:
+        rows = (
+            session.query(Segment)
+            .filter(Segment.recording_id == recording_id)
+            .order_by(Segment.start_sec)
+            .all()
+        )
+
+        if not rows:
+            print(f"[INFO] No segments found for recording {recording_id}", flush=True)
+            return None
+
+        # Transkript formatieren (max 800 Segmente = ~8000 Wörter für LLM)
+        max_segs = min(len(rows), 800)
+        segments = []
+        for r in rows[:max_segs]:
+            ts = format_timestamp(r.start_sec)
+            segments.append(f"[{ts}] {r.text or ''}")
+        transcript_text = "\n".join(segments)
+
+        cfg = load_config()
+
+        prompt = (
+            f'Du hast folgendes Transkript einer deutschen TV-Sendung:\n\n'
+            f"{transcript_text}\n\n"
+            f'Finde den Abschnitt, der am besten zur Anfrage passt: "{query}"\n\n'
+            f"Antworte NUR mit einem JSON-Objekt:\n"
+            f'{{"start": "HH:MM:SS", "end": "HH:MM:SS", "reason": "Kurze Begründung"}}'
+        )
+
+        resp = httpx.post(
+            f"{cfg['api_base']}/chat/completions",
+            headers={
+                "Authorization": f"Bearer {cfg['api_key']}",
+                "Content-Type": "application/json",
+            },
+            json={
+                "model": cfg["clipfinder_model"],
+                "messages": [{"role": "user", "content": prompt}],
+                "temperature": 0.1,
+            },
+            timeout=120,
+        )
+        resp.raise_for_status()
+
+        raw = resp.json()["choices"][0]["message"]["content"]
+        json_match = re.search(r"\{.*\}", raw, re.DOTALL)
+        if not json_match:
+            print(f"[ERROR] LLM search: no JSON in response: {raw[:200]}", flush=True)
+            return None
+
+        parsed = ClipBoundary.model_validate_json(json_match.group())
+        return {
+            "trigger_word": query,
+            "start_sec": parse_timestamp(parsed.start),
+            "end_sec": parse_timestamp(parsed.end),
+            "start_display": parsed.start,
+            "end_display": parsed.end,
+            "reason": parsed.reason,
+        }
+
+    except Exception as e:
+        print(f"[ERROR] LLM search failed for recording {recording_id}: {e}", flush=True)
+        return None
 
     finally:
         session.close()

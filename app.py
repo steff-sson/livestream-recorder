@@ -286,28 +286,43 @@ async def retranscribe(recording_id: int):
 
 @app.post("/recordings/{recording_id}/search")
 async def search_recording(recording_id: int, trigger_word: str = Form(...)):
-    from services.boundary import find_clip_boundary, format_timestamp
-    from services.transcription import search_triggerwords
+    from services.transcription import search_with_llm, search_triggerwords
+    from services.boundary import find_clip_boundary
 
     session = get_session()
     try:
-        groups = search_triggerwords(recording_id, [trigger_word])
+        # Versuche zuerst LLM-Suche
+        result = search_with_llm(recording_id, trigger_word)
 
-        for group in groups:
-            segments = [{"start_sec": s["start_sec"], "end_sec": s["end_sec"], "text": s["text"]} for s in group["segments"]]
-            boundary = find_clip_boundary(segments, trigger_word)
-
+        if result:
             clip = Clip(
                 recording_id=recording_id,
-                trigger_word=trigger_word,
-                start_sec=_parse_ts(boundary.start),
-                end_sec=_parse_ts(boundary.end),
-                start_display=boundary.start,
-                end_display=boundary.end,
+                trigger_word=result["trigger_word"],
+                start_sec=result["start_sec"],
+                end_sec=result["end_sec"],
+                start_display=result["start_display"],
+                end_display=result["end_display"],
                 status="proposed",
-                llm_reason=boundary.reason,
+                llm_reason=result["reason"],
             )
             session.add(clip)
+        else:
+            # Fallback: Wort-basierte Suche
+            groups = search_triggerwords(recording_id, [trigger_word])
+            for group in groups:
+                segments = [{"start_sec": s["start_sec"], "end_sec": s["end_sec"], "text": s["text"]} for s in group["segments"]]
+                boundary = find_clip_boundary(segments, trigger_word)
+                clip = Clip(
+                    recording_id=recording_id,
+                    trigger_word=trigger_word,
+                    start_sec=_parse_ts(boundary.start),
+                    end_sec=_parse_ts(boundary.end),
+                    start_display=boundary.start,
+                    end_display=boundary.end,
+                    status="proposed",
+                    llm_reason=boundary.reason,
+                )
+                session.add(clip)
 
         session.commit()
         return RedirectResponse(url=f"/recordings/{recording_id}", status_code=303)
