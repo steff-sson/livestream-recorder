@@ -6,7 +6,7 @@ from pathlib import Path
 from sqlalchemy import create_engine
 from sqlalchemy.orm import Session
 
-from models import Recording, DATABASE_URL
+from models import SYNC_DATABASE_URL as DATABASE_URL, Recording
 BASE_DIR = Path.home() / "github" / "livestream-recorder"
 LOG_DIR = BASE_DIR / "logs"
 OUTPUT_DIR = Path.home() / "tmp"

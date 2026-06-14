@@ -7,7 +7,9 @@ from sqlalchemy import Float, ForeignKey, Integer, Text, create_engine, func
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
-DATABASE_URL = "sqlite+aiosqlite:///" + str(Path(__file__).parent / "data" / "livestream.db")
+ASYNC_DATABASE_URL = "sqlite+aiosqlite:///" + str(Path(__file__).parent / "data" / "livestream.db")
+SYNC_DATABASE_URL = "sqlite:///" + str(Path(__file__).parent / "data" / "livestream.db")
+DATABASE_URL = ASYNC_DATABASE_URL
 
 
 class Base(DeclarativeBase):

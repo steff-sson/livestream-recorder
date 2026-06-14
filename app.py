@@ -6,11 +6,12 @@ from typing import Optional
 from fastapi import FastAPI, Form, Request, UploadFile
 from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
-from fastapi.templating import Jinja2Templates
+from jinja2 import Environment, FileSystemLoader
+from starlette.responses import HTMLResponse
 from sqlalchemy import create_engine, text
 from sqlalchemy.orm import Session
 
-from models import Clip, Recording, Segment, init_db, DATABASE_URL
+from models import Clip, Recording, Segment, init_db, SYNC_DATABASE_URL as DATABASE_URL
 
 app = FastAPI(title="Livestream Recorder")
 
@@ -19,7 +20,14 @@ STATIC_DIR = BASE_DIR / "static"
 TEMPLATE_DIR = BASE_DIR / "templates"
 
 app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
-templates = Jinja2Templates(directory=str(TEMPLATE_DIR))
+import jinja2
+jinja_env = Environment(loader=FileSystemLoader(str(TEMPLATE_DIR)))
+
+
+def render(name: str, context: dict = None) -> HTMLResponse:
+    t = jinja_env.get_template(name)
+    html = t.render(**(context or {}))
+    return HTMLResponse(html)
 
 
 def get_session() -> Session:
@@ -53,7 +61,7 @@ async def index(request: Request):
                 "created_at": r.created_at or "",
                 "error_message": r.error_message,
             })
-        return templates.TemplateResponse("index.html", {"request": request, "recordings": data})
+        return render("index.html", {"request": request, "recordings": data})
     finally:
         session.close()
 
@@ -91,7 +99,7 @@ async def detail(request: Request, recording_id: int):
     try:
         recording = session.get(Recording, recording_id)
         if recording is None:
-            return templates.TemplateResponse("index.html", {"request": request, "recordings": [], "error": "Recording not found"})
+            return render("index.html", {"request": request, "recordings": [], "error": "Recording not found"})
 
         duration_min = (recording.duration or 0) // 60
         r_data = {
@@ -131,7 +139,7 @@ async def detail(request: Request, recording_id: int):
                 "llm_reason": c.llm_reason or "",
             })
 
-        return templates.TemplateResponse("detail.html", {
+        return render("detail.html", {
             "request": request,
             "recording": r_data,
             "segments": seg_data,
@@ -231,7 +239,7 @@ async def config_page(request: Request, success: bool = False, error: str = ""):
         cfg = load_config()
     except ValueError:
         cfg = {"api_key": "", "provider": "cortecs", "api_base": "https://api.cortecs.ai/v1", "transcription_model": "whisper-large-v3-turbo", "clipfinder_model": "deepseek-v4-flash", "language": "de"}
-    return templates.TemplateResponse("config.html", {"request": request, "config": cfg, "success": success, "error": error})
+    return render("config.html", {"request": request, "config": cfg, "success": success, "error": error})
 
 
 @app.post("/config")
