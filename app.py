@@ -58,14 +58,17 @@ def _check_scheduled_recordings():
     session = Session(engine)
     try:
         now = datetime.datetime.now()
-        today = now.strftime("%Y-%m-%d")
         recordings = session.query(Recording).filter(Recording.status == "scheduled").all()
         for r in recordings:
             if not r.start_time:
                 continue
             try:
-                hour, minute = r.start_time.split(":")
-                scheduled = datetime.datetime.strptime(f"{today} {hour}:{minute}", "%Y-%m-%d %H:%M")
+                # Startzeit kann "HH:MM" oder "YYYY-MM-DD HH:MM" sein
+                if " " in r.start_time:
+                    scheduled = datetime.datetime.strptime(r.start_time, "%Y-%m-%d %H:%M")
+                else:
+                    today = now.strftime("%Y-%m-%d")
+                    scheduled = datetime.datetime.strptime(f"{today} {r.start_time}", "%Y-%m-%d %H:%M")
             except (ValueError, AttributeError):
                 continue
             if scheduled <= now:
@@ -108,6 +111,7 @@ async def index(request: Request):
 async def create_recording(
     name: str = Form(...),
     url: str = Form(...),
+    start_date: str = Form(...),
     start_time: str = Form(...),
     duration_minutes: int = Form(...),
     trigger_words: str = Form(...),
@@ -137,7 +141,7 @@ async def create_recording(
         recording = Recording(
             name=name,
             url=url,
-            start_time=start_time,
+            start_time=f"{start_date} {start_time}",
             duration=duration_sec,
             trigger_words=trigger_words,
             status="scheduled",
@@ -146,7 +150,7 @@ async def create_recording(
         session.commit()
         recording_id = recording.id
 
-        schedule_recording(recording_id, start_time, duration_sec)
+        schedule_recording(recording_id, f"{start_date} {start_time}", duration_sec)
 
         return RedirectResponse(url=f"/recordings/{recording_id}", status_code=303)
     finally:
@@ -156,11 +160,14 @@ async def create_recording(
 def schedule_recording(recording_id: int, start_time: str, duration_sec: int):
     """Plant die Aufnahme via at oder startet sofort wenn Startzeit schon vorbei."""
     now = datetime.datetime.now()
-    today = now.strftime("%Y-%m-%d")
 
     try:
-        hour, minute = start_time.split(":")
-        scheduled = datetime.datetime.strptime(f"{today} {hour}:{minute}", "%Y-%m-%d %H:%M")
+        # Startzeit kann "HH:MM" oder "YYYY-MM-DD HH:MM" sein
+        if " " in start_time:
+            scheduled = datetime.datetime.strptime(start_time, "%Y-%m-%d %H:%M")
+        else:
+            today = now.strftime("%Y-%m-%d")
+            scheduled = datetime.datetime.strptime(f"{today} {start_time}", "%Y-%m-%d %H:%M")
     except (ValueError, AttributeError):
         return
 
