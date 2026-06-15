@@ -66,18 +66,25 @@ def transcribe(recording_id: int) -> list[dict]:
             print(f"[ERROR] Recording {recording_id} has no file_path", flush=True)
             return []
 
-        aac_path = Path(recording.file_path).with_suffix(".aac")
-        if not aac_path.exists():
-            print(f"[INFO] Extracting audio from {recording.file_path}", flush=True)
-            extract_audio(recording.file_path)
+        # Audio-Datei finden: .mp3 direkt nutzen, .ts → .aac extrahieren
+        file_path = Path(recording.file_path)
+        if file_path.suffix == ".mp3":
+            audio_path = file_path
+        elif file_path.suffix == ".aac":
+            audio_path = file_path
+        else:
+            audio_path = file_path.with_suffix(".aac")
+            if not audio_path.exists():
+                print(f"[INFO] Extracting audio from {recording.file_path}", flush=True)
+                extract_audio(recording.file_path)
 
-        print(f"[INFO] Uploading {aac_path} for transcription", flush=True)
+        print(f"[INFO] Uploading {audio_path} for transcription", flush=True)
 
-        with open(aac_path, "rb") as f:
+        with open(audio_path, "rb") as f:
             response = httpx.post(
                 f"{cfg['api_base']}/audio/transcriptions",
                 headers={"Authorization": f"Bearer {cfg['api_key']}"},
-                files={"file": (aac_path.name, f, "audio/aac")},
+                files={"file": (audio_path.name, f, "audio/aac")},
                 data={
                     "model": cfg["transcription_model"],
                     "language": cfg["language"],
