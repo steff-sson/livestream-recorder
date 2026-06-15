@@ -236,21 +236,22 @@ def auto_search_and_clips(recording_id: int) -> list[dict]:
         clips = []
 
         for word in trigger_words:
-            result = search_with_llm(recording_id, word)
+            results = search_with_llm(recording_id, word)
 
-            if result:
-                clip = Clip(
-                    recording_id=recording_id,
-                    trigger_word=result["trigger_word"],
-                    start_sec=max(0, result["start_sec"] - 5),
-                    end_sec=result["end_sec"] + 5,
-                    start_display=format_timestamp(max(0, result["start_sec"] - 5)),
-                    end_display=format_timestamp(result["end_sec"] + 5),
-                    status="proposed",
-                    llm_reason=result["reason"],
-                )
-                session.add(clip)
-                clips.append(clip)
+            if results:
+                for result in results:
+                    clip = Clip(
+                        recording_id=recording_id,
+                        trigger_word=result["trigger_word"],
+                        start_sec=max(0, result["start_sec"] - 5),
+                        end_sec=result["end_sec"] + 5,
+                        start_display=format_timestamp(max(0, result["start_sec"] - 5)),
+                        end_display=format_timestamp(result["end_sec"] + 5),
+                        status="proposed",
+                        llm_reason=result["reason"],
+                    )
+                    session.add(clip)
+                    clips.append(clip)
             else:
                 groups = search_triggerwords(recording_id, [word])
                 for group in groups:
@@ -283,8 +284,8 @@ def auto_search_and_clips(recording_id: int) -> list[dict]:
         session.close()
 
 
-def search_with_llm(recording_id: int, query: str) -> dict | None:
-    """LLM-gestützte Suche: Word-basiert → Kontext → LLM findet Anfang/Ende."""
+def search_with_llm(recording_id: int, query: str) -> list[dict]:
+    """LLM-gestützte Suche: Findet ALLE Treffer, gruppieren, LLM pro Gruppe."""
     import re
     import httpx
     from services.boundary import format_timestamp, parse_timestamp, ClipBoundary
@@ -300,80 +301,104 @@ def search_with_llm(recording_id: int, query: str) -> dict | None:
 
         if not rows:
             print(f"[INFO] No segments found for recording {recording_id}", flush=True)
-            return None
+            return []
 
-        # 1. Word-basierte Suche: Finde Position des Triggerworts
+        # 1. ALLE Treffer finden (nicht nur ersten)
         query_lower = query.lower()
-        match_idx = None
+        match_indices = []
         for i, seg in enumerate(rows):
             if query_lower in (seg.text or "").lower():
-                match_idx = i
-                break
+                match_indices.append(i)
 
-        if match_idx is None:
+        if not match_indices:
             print(f"[INFO] Trigger '{query}' not found in transcript", flush=True)
-            return None
+            return []
 
-        # 2. Kontext extrahieren: ±50 Segmente um Treffer
-        CONTEXT = 50
-        start = max(0, match_idx - CONTEXT)
-        end = min(len(rows), match_idx + CONTEXT + 1)
-        context_segs = rows[start:end]
+        print(f"[INFO] Found {len(match_indices)} matches for '{query}'", flush=True)
 
-        # 3. Transkript formatieren (max 100 Segmente für LLM)
-        segments = []
-        for seg in context_segs:
-            ts = format_timestamp(seg.start_sec)
-            segments.append(f"[{ts}] {seg.text or ''}")
-        transcript_text = "\n".join(segments)
+        # 2. Gruppieren: Treffer < 300s (5 Min) = ein Clip
+        GROUP_GAP = 300
+        groups = []
+        current_group = [match_indices[0]]
+        for m in match_indices[1:]:
+            if rows[m].start_sec - rows[current_group[-1]].start_sec < GROUP_GAP:
+                current_group.append(m)
+            else:
+                groups.append(current_group)
+                current_group = [m]
+        groups.append(current_group)
 
+        print(f"[INFO] Grouped into {len(groups)} clips", flush=True)
+
+        # 3. Pro Gruppe: Kontext extrahieren + LLM
         cfg = load_config()
+        clips = []
 
-        prompt = (
-            f'Du hast folgendes Transkript einer deutschen TV-Sendung:\n\n'
-            f"{transcript_text}\n\n"
-            f'Finde die genaue Szene zum Suchbegriff: "{query}"\n\n'
-            f'Prüfe ob der Anfang (Anmoderation, erster Satz, Themeneinführung) '
-            f'und das Ende (Verabschiedung, Themenwechsel, nächster Beitrag) '
-            f'komplett enthalten sind. Schneide NICHT mitten in einer Szene ab.\n\n'
-            f"Antworte NUR mit einem JSON-Objekt:\n"
-            f'{{"start": "HH:MM:SS", "end": "HH:MM:SS", "reason": "Kurze Begründung"}}'
-        )
+        for group_idx, group in enumerate(groups):
+            CONTEXT = 50
+            start = max(0, group[0] - CONTEXT)
+            end = min(len(rows), group[-1] + CONTEXT + 1)
+            context_segs = rows[start:end]
 
-        resp = httpx.post(
-            f"{cfg['api_base']}/chat/completions",
-            headers={
-                "Authorization": f"Bearer {cfg['api_key']}",
-                "Content-Type": "application/json",
-            },
-            json={
-                "model": cfg["clipfinder_model"],
-                "messages": [{"role": "user", "content": prompt}],
-                "temperature": 0.1,
-            },
-            timeout=120,
-        )
-        resp.raise_for_status()
+            segments = []
+            for seg in context_segs:
+                ts = format_timestamp(seg.start_sec)
+                segments.append(f"[{ts}] {seg.text or ''}")
+            transcript_text = "\n".join(segments)
 
-        raw = resp.json()["choices"][0]["message"]["content"]
-        json_match = re.search(r"\{.*\}", raw, re.DOTALL)
-        if not json_match:
-            print(f"[ERROR] LLM search: no JSON in response: {raw[:200]}", flush=True)
-            return None
+            prompt = (
+                f'Du hast folgendes Transkript einer deutschen TV-Sendung:\n\n'
+                f"{transcript_text}\n\n"
+                f'Finde die genaue Szene zum Suchbegriff: "{query}"\n\n'
+                f'Prüfe ob der Anfang (Anmoderation, erster Satz, Themeneinführung) '
+                f'und das Ende (Verabschiedung, Themenwechsel, nächster Beitrag) '
+                f'komplett enthalten sind. Schneide NICHT mitten in einer Szene ab.\n\n'
+                f"Antworte NUR mit einem JSON-Objekt:\n"
+                f'{{"start": "HH:MM:SS", "end": "HH:MM:SS", "reason": "Kurze Begründung"}}'
+            )
 
-        parsed = ClipBoundary.model_validate_json(json_match.group())
-        return {
-            "trigger_word": query,
-            "start_sec": parse_timestamp(parsed.start),
-            "end_sec": parse_timestamp(parsed.end),
-            "start_display": parsed.start,
-            "end_display": parsed.end,
-            "reason": parsed.reason,
-        }
+            try:
+                resp = httpx.post(
+                    f"{cfg['api_base']}/chat/completions",
+                    headers={
+                        "Authorization": f"Bearer {cfg['api_key']}",
+                        "Content-Type": "application/json",
+                    },
+                    json={
+                        "model": cfg["clipfinder_model"],
+                        "messages": [{"role": "user", "content": prompt}],
+                        "temperature": 0.1,
+                    },
+                    timeout=120,
+                )
+                resp.raise_for_status()
+
+                raw = resp.json()["choices"][0]["message"]["content"]
+                json_match = re.search(r"\{.*\}", raw, re.DOTALL)
+                if not json_match:
+                    print(f"[WARN] LLM: no JSON in response for group {group_idx}", flush=True)
+                    continue
+
+                parsed = ClipBoundary.model_validate_json(json_match.group())
+                clips.append({
+                    "trigger_word": query,
+                    "start_sec": parse_timestamp(parsed.start),
+                    "end_sec": parse_timestamp(parsed.end),
+                    "start_display": parsed.start,
+                    "end_display": parsed.end,
+                    "reason": parsed.reason,
+                })
+
+            except Exception as e:
+                print(f"[WARN] LLM failed for group {group_idx}: {e}", flush=True)
+                continue
+
+        print(f"[INFO] Created {len(clips)} clip proposals for '{query}'", flush=True)
+        return clips
 
     except Exception as e:
         print(f"[ERROR] LLM search failed for recording {recording_id}: {e}", flush=True)
-        return None
+        return []
 
     finally:
         session.close()

@@ -310,20 +310,21 @@ async def search_recording(recording_id: int, trigger_word: str = Form(...)):
 
     session = get_session()
     try:
-        result = search_with_llm(recording_id, trigger_word)
+        results = search_with_llm(recording_id, trigger_word)
 
-        if result:
-            clip = Clip(
-                recording_id=recording_id,
-                trigger_word=result["trigger_word"],
-                start_sec=max(0, result["start_sec"] - 5),
-                end_sec=result["end_sec"] + 5,
-                start_display=format_timestamp(max(0, result["start_sec"] - 5)),
-                end_display=format_timestamp(result["end_sec"] + 5),
-                status="proposed",
-                llm_reason=result["reason"],
-            )
-            session.add(clip)
+        if results:
+            for result in results:
+                clip = Clip(
+                    recording_id=recording_id,
+                    trigger_word=result["trigger_word"],
+                    start_sec=max(0, result["start_sec"] - 5),
+                    end_sec=result["end_sec"] + 5,
+                    start_display=format_timestamp(max(0, result["start_sec"] - 5)),
+                    end_display=format_timestamp(result["end_sec"] + 5),
+                    status="proposed",
+                    llm_reason=result["reason"],
+                )
+                session.add(clip)
         else:
             groups = search_triggerwords(recording_id, [trigger_word])
             for group in groups:
