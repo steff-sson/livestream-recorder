@@ -284,7 +284,7 @@ def auto_search_and_clips(recording_id: int) -> list[dict]:
 
 
 def search_with_llm(recording_id: int, query: str) -> dict | None:
-    """LLM-gestützte Suche im Transkript. Gibt Clip-Vorschlag zurück oder None."""
+    """LLM-gestützte Suche: Word-basiert → Kontext → LLM findet Anfang/Ende."""
     import re
     import httpx
     from services.boundary import format_timestamp, parse_timestamp, ClipBoundary
@@ -302,12 +302,29 @@ def search_with_llm(recording_id: int, query: str) -> dict | None:
             print(f"[INFO] No segments found for recording {recording_id}", flush=True)
             return None
 
-        # Transkript formatieren (max 800 Segmente = ~8000 Wörter für LLM)
-        max_segs = min(len(rows), 800)
+        # 1. Word-basierte Suche: Finde Position des Triggerworts
+        query_lower = query.lower()
+        match_idx = None
+        for i, seg in enumerate(rows):
+            if query_lower in (seg.text or "").lower():
+                match_idx = i
+                break
+
+        if match_idx is None:
+            print(f"[INFO] Trigger '{query}' not found in transcript", flush=True)
+            return None
+
+        # 2. Kontext extrahieren: ±50 Segmente um Treffer
+        CONTEXT = 50
+        start = max(0, match_idx - CONTEXT)
+        end = min(len(rows), match_idx + CONTEXT + 1)
+        context_segs = rows[start:end]
+
+        # 3. Transkript formatieren (max 100 Segmente für LLM)
         segments = []
-        for r in rows[:max_segs]:
-            ts = format_timestamp(r.start_sec)
-            segments.append(f"[{ts}] {r.text or ''}")
+        for seg in context_segs:
+            ts = format_timestamp(seg.start_sec)
+            segments.append(f"[{ts}] {seg.text or ''}")
         transcript_text = "\n".join(segments)
 
         cfg = load_config()

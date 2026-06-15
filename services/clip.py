@@ -27,12 +27,29 @@ def cut_clip(clip_id: int) -> str:
         if recording.file_path is None:
             raise ValueError(f"Recording {clip.recording_id} has no file_path")
 
+        # .ts-Datei für Clip-Schnitt suchen (hat Video)
+        file_path = Path(recording.file_path)
+        if file_path.suffix == ".mp3":
+            ts_path = file_path.with_suffix(".ts")
+            if ts_path.exists():
+                video_path = ts_path
+            else:
+                video_path = file_path
+        elif file_path.suffix == ".aac":
+            ts_path = file_path.with_suffix(".ts")
+            if ts_path.exists():
+                video_path = ts_path
+            else:
+                video_path = file_path
+        else:
+            video_path = file_path
+
         output_path = OUTPUT_DIR / f"clip_{clip_id}_{recording.id}.mp4"
 
         cmd = [
             "ffmpeg",
             "-y",
-            "-i", recording.file_path,
+            "-i", str(video_path),
             "-ss", str(clip.start_sec),
             "-to", str(clip.end_sec),
             "-c", "copy",
