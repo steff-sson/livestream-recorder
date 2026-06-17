@@ -5,7 +5,7 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import Session
 
 from models import SYNC_DATABASE_URL as DATABASE_URL, Clip, Recording
-OUTPUT_DIR = Path.home() / "tmp"
+OUTPUT_DIR = Path(__file__).resolve().parent.parent / "data"
 
 
 def _get_session() -> Session:

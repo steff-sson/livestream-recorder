@@ -11,3 +11,8 @@ data/
 *.db
 node_modules/
 static/css/output.css
+*.png
+*.ts
+*.mp4
+*.mp3
+*.aac
