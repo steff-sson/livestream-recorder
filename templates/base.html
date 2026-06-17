@@ -1,23 +1,13 @@
-<!DOCTYPE html>
-<html lang="de">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>{% block title %}Livestream Recorder{% endblock %}</title>
-    <link rel="stylesheet" href="/static/style.css">
-</head>
-<body>
-    <nav>
-        <div class="nav-brand">
-            <a href="/">🎬 Livestream Recorder</a>
-        </div>
-        <div class="nav-links">
-            <a href="/">Dashboard</a>
-            <a href="/config">Config</a>
-        </div>
-    </nav>
-    <main>
-        {% block content %}{% endblock %}
-    </main>
-</body>
-</html>
+{% extends "automation-themes/templates/base.html" %}
+
+{% block title %}Livestream Recorder{% endblock %}
+{% block mobile_header %}Livestream Recorder{% endblock %}
+{% block sidebar_header %}🎬 Livestream Recorder{% endblock %}
+
+{% block nav_items %}
+  {% from "automation-themes/templates/_components.html" import nav_item %}
+  {{ nav_item("/", "monitor", "Dashboard", active=(request.url.path == "/")) }}
+  {{ nav_item("/config", "settings", "Config", active=(request.url.path == "/config")) }}
+{% endblock %}
+
+{% block sidebar_footer %}v0.1.0{% endblock %}

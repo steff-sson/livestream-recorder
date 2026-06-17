@@ -1,105 +1,104 @@
 {% extends "base.html" %}
+{% from "automation-themes/templates/_components.html" import status_badge, section_header %}
 
 {% block title %}Dashboard - Livestream Recorder{% endblock %}
 
 {% block content %}
-<h1>Livestream Recorder</h1>
+
+{% set status_map = {'scheduled': 'warning', 'recording': 'running', 'transcribing': 'running', 'done': 'success', 'error': 'error', 'proposed': 'warning', 'approved': 'success', 'cut': 'success'} %}
+
+<h1 class="text-xl font-semibold text-text mb-4">Livestream Recorder</h1>
 
 {% if url_error %}
-<div class="alert alert-error">{{ url_error }}</div>
+<div class="bg-error/10 text-error border border-error/20 rounded-lg p-3 mb-4 text-sm">{{ url_error }}</div>
 {% endif %}
 
-<div class="card">
-    <h2>Neue Aufnahme</h2>
+<div class="bg-surface rounded-xl p-5 border border-border mb-4">
+    <h2 class="text-base font-semibold text-text mb-3">Neue Aufnahme</h2>
     <form method="POST" action="/recordings">
-        <div class="form-group">
-            <label>Name</label>
-            <input type="text" name="name" required placeholder="z.B. ARD Morgenmagazin 15.06.">
+        <div class="mb-4">
+            <label class="block text-sm font-medium text-text mb-1">Name</label>
+            <input type="text" name="name" required placeholder="z.B. ARD Morgenmagazin 15.06."
+                   class="w-full px-3 py-2 bg-surface-light border border-border rounded-lg text-text text-sm">
         </div>
-        <div class="form-group">
-            <label>Sender</label>
-            <div style="display: flex; gap: 0.5rem;">
-                <input type="text" id="station-name" placeholder="z.B. Das Erste, ZDF, phoenix" style="flex: 1;">
-                <button type="button" class="btn btn-primary" onclick="findStation()">Suchen</button>
+        <div class="mb-4">
+            <label class="block text-sm font-medium text-text mb-1">Sender</label>
+            <div class="flex gap-2">
+                <input type="text" id="station-name" placeholder="z.B. Das Erste, ZDF, phoenix"
+                       class="flex-1 px-3 py-2 bg-surface-light border border-border rounded-lg text-text text-sm">
+                <button type="button" onclick="findStation()"
+                        class="bg-accent text-white px-4 py-2 rounded-lg hover:opacity-90 text-sm">Suchen</button>
             </div>
         </div>
-        <div class="form-group">
-            <label>HLS-Stream URL</label>
-            <input type="url" name="url" id="stream-url" required placeholder="https://daserste-live.ard-mcdn.de/daserste/live/hls/de/master.m3u8">
+        <div class="mb-4">
+            <label class="block text-sm font-medium text-text mb-1">HLS-Stream URL</label>
+            <input type="url" name="url" id="stream-url" required
+                   placeholder="https://daserste-live.ard-mcdn.de/daserste/live/hls/de/master.m3u8"
+                   class="w-full px-3 py-2 bg-surface-light border border-border rounded-lg text-text text-sm">
         </div>
-        <div class="form-group">
-            <label>Startzeit</label>
-            <div style="display: flex; gap: 0.5rem;">
-                <input type="date" name="start_date" required style="flex: 1;">
-                <input type="time" name="start_time" required style="flex: 1;">
+        <div class="mb-4">
+            <label class="block text-sm font-medium text-text mb-1">Startzeit</label>
+            <div class="flex gap-2">
+                <input type="date" name="start_date" required
+                       class="flex-1 px-3 py-2 bg-surface-light border border-border rounded-lg text-text text-sm">
+                <input type="time" name="start_time" required
+                       class="flex-1 px-3 py-2 bg-surface-light border border-border rounded-lg text-text text-sm">
             </div>
         </div>
-        <div class="form-group">
-            <label>Dauer (Minuten)</label>
-            <input type="number" name="duration_minutes" required min="1" value="210">
+        <div class="mb-4">
+            <label class="block text-sm font-medium text-text mb-1">Dauer (Minuten)</label>
+            <input type="number" name="duration_minutes" required min="1" value="210"
+                   class="w-full px-3 py-2 bg-surface-light border border-border rounded-lg text-text text-sm">
         </div>
-        <div class="form-group">
-            <label>Triggerwörter (kommasepariert)</label>
-            <input type="text" name="trigger_words" required placeholder="Maike Finnern, GEW, Bildung">
+        <div class="mb-4">
+            <label class="block text-sm font-medium text-text mb-1">Triggerwörter (kommasepariert)</label>
+            <input type="text" name="trigger_words" required placeholder="Maike Finnern, GEW, Bildung"
+                   class="w-full px-3 py-2 bg-surface-light border border-border rounded-lg text-text text-sm">
         </div>
-        <button type="submit" class="btn btn-primary">Aufnahme planen</button>
+        <button type="submit"
+                class="bg-accent text-white px-4 py-2 rounded-lg hover:opacity-90 text-sm">Aufnahme planen</button>
     </form>
 </div>
 
-<div class="card">
-    <h2>Aufnahmen</h2>
+<div class="bg-surface rounded-xl p-5 border border-border mb-4">
+    <h2 class="text-base font-semibold text-text mb-3">Aufnahmen</h2>
     {% if recordings %}
-    <table>
+    <table class="w-full text-sm">
         <thead>
             <tr>
-                <th>Name</th>
-                <th>Startzeit</th>
-                <th>Dauer</th>
-                <th>Triggerwörter</th>
-                <th>Status</th>
-                <th>Aktionen</th>
+                <th class="text-left py-2 px-3 text-text-muted font-medium border-b border-border">Name</th>
+                <th class="text-left py-2 px-3 text-text-muted font-medium border-b border-border">Startzeit</th>
+                <th class="text-left py-2 px-3 text-text-muted font-medium border-b border-border">Dauer</th>
+                <th class="text-left py-2 px-3 text-text-muted font-medium border-b border-border">Triggerwörter</th>
+                <th class="text-left py-2 px-3 text-text-muted font-medium border-b border-border">Status</th>
+                <th class="text-left py-2 px-3 text-text-muted font-medium border-b border-border">Aktionen</th>
             </tr>
         </thead>
         <tbody>
             {% for r in recordings %}
             <tr>
-                <td><a href="/recordings/{{ r.id }}">{{ r.name }}</a></td>
-                <td>{{ r.start_time }}</td>
-                <td>{{ r.duration_minutes }} Min</td>
-                <td>{{ r.trigger_words }}</td>
-                <td><span class="status-badge status-{{ r.status }}">{{ r.status }}</span></td>
-                <td>
-                    <a href="/recordings/{{ r.id }}" class="btn btn-primary">Details</a>
+                <td class="py-2 px-3 border-b border-border/50">
+                    <a href="/recordings/{{ r.id }}" class="text-accent hover:underline">{{ r.name }}</a>
+                </td>
+                <td class="py-2 px-3 border-b border-border/50">{{ r.start_time }}</td>
+                <td class="py-2 px-3 border-b border-border/50">{{ r.duration_minutes }} Min</td>
+                <td class="py-2 px-3 border-b border-border/50">{{ r.trigger_words }}</td>
+                <td class="py-2 px-3 border-b border-border/50">{{ status_badge(status_map.get(r.status, r.status)) }}</td>
+                <td class="py-2 px-3 border-b border-border/50">
+                    <a href="/recordings/{{ r.id }}"
+                       class="bg-accent text-white px-4 py-2 rounded-lg hover:opacity-90 text-sm">Details</a>
                 </td>
             </tr>
             {% endfor %}
         </tbody>
     </table>
     {% else %}
-    <p>Keine Aufnahmen vorhanden.</p>
+    <p class="text-text-muted text-sm">Keine Aufnahmen vorhanden.</p>
     {% endif %}
 </div>
 
-<script>
-function findStation() {
-    var name = document.getElementById('station-name').value;
-    if (!name) {
-        alert('Bitte Sendername eingeben');
-        return;
-    }
-    
-    fetch('/api/find-station?name=' + encodeURIComponent(name))
-        .then(function(response) { return response.json(); })
-        .then(function(data) {
-            if (data.url) {
-                document.getElementById('stream-url').value = data.url;
-            } else {
-                alert('Sender "' + name + '" nicht gefunden. URL manuell eingeben.');
-            }
-        })
-        .catch(function(err) {
-            alert('Fehler bei der Suche: ' + err);
-        });
-}
-</script>
+{% endblock %}
+
+{% block scripts %}
+<script src="/static/app.js"></script>
 {% endblock %}

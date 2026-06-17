@@ -1,7 +1,8 @@
 from pathlib import Path
+from contextlib import asynccontextmanager
 import asyncio
-import subprocess
 import datetime
+import os
 
 import httpx
 from fastapi import FastAPI, Form, Request
@@ -13,14 +14,22 @@ from sqlalchemy.orm import Session
 
 from models import Clip, Recording, Segment, init_db, SYNC_DATABASE_URL as DATABASE_URL
 
-app = FastAPI(title="Livestream Recorder")
-
 BASE_DIR = Path(__file__).parent
 STATIC_DIR = BASE_DIR / "static"
 TEMPLATE_DIR = BASE_DIR / "templates"
 
+
+@asynccontextmanager
+async def lifespan(app):
+    Path(DATABASE_URL.split("///", 1)[1]).parent.mkdir(parents=True, exist_ok=True)
+    await init_db()
+    asyncio.create_task(schedule_checker())
+    yield
+
+
+app = FastAPI(title="Livestream Recorder", lifespan=lifespan)
+
 app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
-import jinja2
 jinja_env = Environment(loader=FileSystemLoader(str(TEMPLATE_DIR)))
 
 
@@ -33,13 +42,6 @@ def render(name: str, context: dict = None) -> HTMLResponse:
 def get_session() -> Session:
     engine = create_engine(DATABASE_URL)
     return Session(engine)
-
-
-@app.on_event("startup")
-async def startup():
-    Path(DATABASE_URL.split("///", 1)[1]).parent.mkdir(parents=True, exist_ok=True)
-    await init_db()
-    asyncio.create_task(schedule_checker())
 
 
 async def schedule_checker():
@@ -109,6 +111,7 @@ async def index(request: Request):
 
 @app.post("/recordings")
 async def create_recording(
+    request: Request,
     name: str = Form(...),
     url: str = Form(...),
     start_date: str = Form(...),
@@ -131,7 +134,7 @@ async def create_recording(
                     "file_path": r.file_path, "created_at": r.created_at or "",
                     "error_message": r.error_message,
                 })
-            return render("index.html", {"request": Request, "recordings": data, "url_error": error})
+            return render("index.html", {"request": request, "recordings": data, "url_error": error})
         finally:
             session.close()
 
@@ -150,44 +153,9 @@ async def create_recording(
         session.commit()
         recording_id = recording.id
 
-        schedule_recording(recording_id, f"{start_date} {start_time}", duration_sec)
-
         return RedirectResponse(url=f"/recordings/{recording_id}", status_code=303)
     finally:
         session.close()
-
-
-def schedule_recording(recording_id: int, start_time: str, duration_sec: int):
-    """Plant die Aufnahme via at oder startet sofort wenn Startzeit schon vorbei."""
-    now = datetime.datetime.now()
-
-    try:
-        # Startzeit kann "HH:MM" oder "YYYY-MM-DD HH:MM" sein
-        if " " in start_time:
-            scheduled = datetime.datetime.strptime(start_time, "%Y-%m-%d %H:%M")
-        else:
-            today = now.strftime("%Y-%m-%d")
-            scheduled = datetime.datetime.strptime(f"{today} {start_time}", "%Y-%m-%d %H:%M")
-    except (ValueError, AttributeError):
-        return
-
-    if scheduled <= now:
-        return
-
-    at_time = scheduled.strftime("%H:%M")
-    cmd = (
-        f'curl -s -X POST http://localhost:8500/recordings/{recording_id}/start &'
-    )
-    try:
-        subprocess.run(
-            ["at", at_time],
-            input=cmd,
-            text=True,
-            timeout=5,
-            capture_output=True,
-        )
-    except FileNotFoundError:
-        pass
 
 
 def validate_stream_url(url: str) -> str | None:
@@ -451,7 +419,7 @@ async def save_config(
     clipfinder_model: str = Form(...),
     language: str = Form("de"),
 ):
-    config_path = Path.home() / ".config" / "automation" / "config.env"
+    config_path = Path(os.environ.get("CONFIG_PATH", str(Path.home() / ".config" / "automation" / "config.env")))
     config_path.parent.mkdir(parents=True, exist_ok=True)
 
     api_base = "https://api.cortecs.ai/v1" if provider == "cortecs" else "https://api.openai.com/v1"

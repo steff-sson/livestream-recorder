@@ -1,104 +1,131 @@
 {% extends "base.html" %}
+{% from "automation-themes/templates/_components.html" import status_badge, section_header %}
 
 {% block title %}{{ recording.name }} - Livestream Recorder{% endblock %}
 
 {% block content %}
-<h1>{{ recording.name }}</h1>
 
-<div class="card">
-    <h2>Metadaten</h2>
-    <p><strong>URL:</strong> {{ recording.url }}</p>
-    <p><strong>Startzeit:</strong> {{ recording.start_time }}</p>
-    <p><strong>Dauer:</strong> {{ recording.duration_minutes }} Minuten</p>
-    <p><strong>Triggerwörter:</strong> {{ recording.trigger_words }}</p>
-    <p><strong>Status:</strong> <span class="status-badge status-{{ recording.status }}">{{ recording.status }}</span></p>
-    {% if recording.error_message %}
-    <p><strong>Fehler:</strong> {{ recording.error_message }}</p>
-    {% endif %}
+{% set status_map = {'scheduled': 'warning', 'recording': 'running', 'transcribing': 'running', 'done': 'success', 'error': 'error', 'proposed': 'warning', 'approved': 'success', 'cut': 'success'} %}
 
-    <div style="margin-top: 1rem;">
-        <a href="/recordings/{{ recording.id }}/download" class="btn btn-primary">Rohaufnahme laden</a>
+<h1 class="text-xl font-semibold text-text mb-4">{{ recording.name }}</h1>
+
+<div class="bg-surface rounded-xl p-5 border border-border mb-4">
+    <h2 class="text-base font-semibold text-text mb-3">Metadaten</h2>
+    <div class="space-y-2 text-sm">
+        <p><span class="font-medium text-text">URL:</span> <span class="text-text-muted break-all">{{ recording.url }}</span></p>
+        <p><span class="font-medium text-text">Startzeit:</span> <span class="text-text-muted">{{ recording.start_time }}</span></p>
+        <p><span class="font-medium text-text">Dauer:</span> <span class="text-text-muted">{{ recording.duration_minutes }} Minuten</span></p>
+        <p><span class="font-medium text-text">Triggerwörter:</span> <span class="text-text-muted">{{ recording.trigger_words }}</span></p>
+        <p><span class="font-medium text-text">Status:</span> {{ status_badge(status_map.get(recording.status, recording.status)) }}</p>
+        {% if recording.error_message %}
+        <p><span class="font-medium text-error">Fehler:</span> <span class="text-error">{{ recording.error_message }}</span></p>
+        {% endif %}
+    </div>
+
+    <div class="mt-4 flex flex-wrap gap-2">
+        <a href="/recordings/{{ recording.id }}/download"
+           class="bg-accent text-white px-4 py-2 rounded-lg hover:opacity-90 text-sm">Rohaufnahme laden</a>
         {% if recording.status == 'scheduled' %}
-        <form method="POST" action="/recordings/{{ recording.id }}/start" style="display:inline;">
-            <button type="submit" class="btn btn-success">Jetzt aufnehmen</button>
+        <form method="POST" action="/recordings/{{ recording.id }}/start" class="inline">
+            <button type="submit"
+                    class="bg-success text-white px-4 py-2 rounded-lg hover:opacity-90 text-sm">Jetzt aufnehmen</button>
         </form>
         {% endif %}
-        <form method="POST" action="/recordings/{{ recording.id }}/delete" style="display:inline;" onsubmit="return confirm('Recording wirklich löschen?')">
-            <button type="submit" class="btn btn-danger">Löschen</button>
+        <form method="POST" action="/recordings/{{ recording.id }}/delete" class="inline"
+              onsubmit="return confirm('Recording wirklich löschen?')">
+            <button type="submit"
+                    class="bg-error text-white px-4 py-2 rounded-lg hover:opacity-90 text-sm">Löschen</button>
         </form>
     </div>
 </div>
 
 {% if recording.status in ['done', 'transcribing', 'transcribed'] %}
-<div class="card">
-    <h2>Transkript</h2>
+<div class="bg-surface rounded-xl p-5 border border-border mb-4">
+    <h2 class="text-base font-semibold text-text mb-3">Transkript</h2>
     {% if segments %}
-    <div style="max-height: 400px; overflow-y: auto; font-family: monospace; font-size: 0.9rem; background: #f8f9fa; padding: 1rem; border-radius: 4px;">
+    <div class="max-h-96 overflow-y-auto font-mono text-sm bg-surface-light p-4 rounded-lg">
         {% for seg in segments %}
-        <div style="margin-bottom: 0.5rem;">
-            <span style="color: #666;">[{{ seg.start_display }}]</span>
+        <div class="mb-2">
+            <span class="text-text-muted">[{{ seg.start_display }}]</span>
             {{ seg.text }}
         </div>
         {% endfor %}
     </div>
     {% else %}
-    <p>Transkript wird geladen...</p>
-    <form method="POST" action="/recordings/{{ recording.id }}/retranscribe" style="margin-top: 1rem;">
-        <button type="submit" class="btn btn-primary">Transkribieren</button>
+    <p class="text-text-muted text-sm">Transkript wird geladen...</p>
+    <form method="POST" action="/recordings/{{ recording.id }}/retranscribe" class="mt-4">
+        <button type="submit"
+                class="bg-accent text-white px-4 py-2 rounded-lg hover:opacity-90 text-sm">Transkribieren</button>
     </form>
     {% endif %}
 </div>
 
-<div class="card">
-    <h2>Clip-Vorschläge</h2>
+<div class="bg-surface rounded-xl p-5 border border-border mb-4">
+    <h2 class="text-base font-semibold text-text mb-3">Clip-Vorschläge</h2>
     {% if clips %}
     {% for clip in clips %}
-    <div style="border: 1px solid #ddd; border-radius: 8px; padding: 1rem; margin-bottom: 1rem;">
-        <h3>🔍 "{{ clip.trigger_word }}" — {{ clip.status }}</h3>
+    <div class="border border-border rounded-xl p-4 mb-4">
+        <h3 class="text-sm font-semibold text-text mb-2">
+            🔍 "{{ clip.trigger_word }}" — {{ status_badge(status_map.get(clip.status, clip.status)) }}
+        </h3>
 
         {% if clip.status in ['proposed', 'cut'] %}
         <form method="POST" action="/clips/{{ clip.id }}/update">
-            <p><strong>Start:</strong> <input type="text" name="start_display" value="{{ clip.start_display }}" style="width: 100px;">
-               <strong>Ende:</strong> <input type="text" name="end_display" value="{{ clip.end_display }}" style="width: 100px;"></p>
-            <p><strong>Begründung:</strong> {{ clip.llm_reason }}</p>
-            <div style="margin-top: 0.5rem;">
-                <button type="submit" class="btn btn-primary">
+            <div class="flex items-center gap-3 mb-2 text-sm">
+                <span class="font-medium text-text">Start:</span>
+                <input type="text" name="start_display" value="{{ clip.start_display }}"
+                       class="w-24 px-2 py-1 bg-surface-light border border-border rounded text-text text-sm">
+                <span class="font-medium text-text">Ende:</span>
+                <input type="text" name="end_display" value="{{ clip.end_display }}"
+                       class="w-24 px-2 py-1 bg-surface-light border border-border rounded text-text text-sm">
+            </div>
+            <p class="text-sm text-text-muted mb-2"><span class="font-medium text-text">Begründung:</span> {{ clip.llm_reason }}</p>
+            <div class="flex gap-2 mt-2">
+                <button type="submit"
+                        class="bg-accent text-white px-4 py-2 rounded-lg hover:opacity-90 text-sm">
                     {% if clip.status == 'proposed' %}Clip schneiden{% else %}Neu schneiden{% endif %}
                 </button>
                 {% if clip.status == 'cut' %}
-                <a href="/clips/{{ clip.id }}/download" class="btn btn-success">MP4 laden</a>
+                <a href="/clips/{{ clip.id }}/download"
+                   class="bg-success text-white px-4 py-2 rounded-lg hover:opacity-90 text-sm">MP4 laden</a>
                 {% endif %}
             </div>
         </form>
         {% else %}
-        <p><strong>Start:</strong> {{ clip.start_display }}
-           <strong>Ende:</strong> {{ clip.end_display }}</p>
-        <p><strong>Begründung:</strong> {{ clip.llm_reason }}</p>
+        <div class="text-sm">
+            <p><span class="font-medium text-text">Start:</span> <span class="text-text-muted">{{ clip.start_display }}</span>
+               <span class="font-medium text-text ml-3">Ende:</span> <span class="text-text-muted">{{ clip.end_display }}</span></p>
+            <p class="mt-1"><span class="font-medium text-text">Begründung:</span> <span class="text-text-muted">{{ clip.llm_reason }}</span></p>
+        </div>
         {% endif %}
 
-        <div style="margin-top: 0.5rem;">
-            <form method="POST" action="/clips/{{ clip.id }}/delete" style="display:inline;" onsubmit="return confirm('Clip wirklich löschen?')">
-                <button type="submit" class="btn btn-danger">Löschen</button>
+        <div class="mt-2">
+            <form method="POST" action="/clips/{{ clip.id }}/delete" class="inline"
+                  onsubmit="return confirm('Clip wirklich löschen?')">
+                <button type="submit"
+                        class="bg-error text-white px-4 py-2 rounded-lg hover:opacity-90 text-sm">Löschen</button>
             </form>
         </div>
     </div>
     {% endfor %}
     {% else %}
-    <p>Keine Clips gefunden. Führen Sie eine Suche durch:</p>
+    <p class="text-text-muted text-sm">Keine Clips gefunden. Führen Sie eine Suche durch:</p>
     {% endif %}
 
     <form method="POST" action="/recordings/{{ recording.id }}/search"
           onsubmit="var b=this.querySelector('button'); if(b){b.textContent='Suche läuft...'; b.disabled=true;}">
-        <div class="form-group">
-            <label>Triggerwort suchen</label>
-            <input type="text" name="trigger_word" placeholder="z.B. Maike Finnern" required>
+        <div class="mb-4">
+            <label class="block text-sm font-medium text-text mb-1">Triggerwort suchen</label>
+            <input type="text" name="trigger_word" placeholder="z.B. Maike Finnern" required
+                   class="w-full px-3 py-2 bg-surface-light border border-border rounded-lg text-text text-sm">
         </div>
-        <button type="submit" class="btn btn-primary">Suchen & Clip vorschlagen</button>
+        <button type="submit"
+                class="bg-accent text-white px-4 py-2 rounded-lg hover:opacity-90 text-sm">Suchen & Clip vorschlagen</button>
     </form>
 </div>
 {% endif %}
 
-<div style="margin-top: 1rem;">
-    <a href="/" class="btn btn-primary">← Zurück zum Dashboard</a>
+<div class="mt-4">
+    <a href="/" class="bg-accent text-white px-4 py-2 rounded-lg hover:opacity-90 text-sm">← Zurück zum Dashboard</a>
 </div>
 {% endblock %}

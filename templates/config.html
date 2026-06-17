@@ -1,56 +1,64 @@
 {% extends "base.html" %}
+{% from "automation-themes/templates/_components.html" import status_badge, section_header %}
 
 {% block title %}Config - Livestream Recorder{% endblock %}
 
 {% block content %}
-<h1>Config</h1>
+
+<h1 class="text-xl font-semibold text-text mb-4">Config</h1>
 
 {% if success %}
-<div class="alert alert-success">Config gespeichert!</div>
+<div class="bg-success/10 text-success border border-success/20 rounded-lg p-3 mb-4 text-sm">Config gespeichert!</div>
 {% endif %}
 
 {% if error %}
-<div class="alert alert-error">{{ error }}</div>
+<div class="bg-error/10 text-error border border-error/20 rounded-lg p-3 mb-4 text-sm">{{ error }}</div>
 {% endif %}
 
-<div class="card">
-    <h2>API-Einstellungen</h2>
+<div class="bg-surface rounded-xl p-5 border border-border mb-4">
+    <h2 class="text-base font-semibold text-text mb-3">API-Einstellungen</h2>
     <form method="POST" action="/config">
-        <div class="form-group">
-            <label>Provider</label>
-            <select name="provider">
+        <div class="mb-4">
+            <label class="block text-sm font-medium text-text mb-1">Provider</label>
+            <select name="provider"
+                    class="w-full px-3 py-2 bg-surface-light border border-border rounded-lg text-text text-sm">
                 <option value="cortecs" {% if config.provider == 'cortecs' %}selected{% endif %}>Cortecs</option>
                 <option value="openai" {% if config.provider == 'openai' %}selected{% endif %}>OpenAI</option>
             </select>
         </div>
-        
-        <div class="form-group">
-            <label>API-Key</label>
-            <input type="password" name="api_key" value="{{ config.api_key }}" placeholder="sk-...">
+
+        <div class="mb-4">
+            <label class="block text-sm font-medium text-text mb-1">API-Key</label>
+            <input type="password" name="api_key" value="{{ config.api_key }}" placeholder="sk-..."
+                   class="w-full px-3 py-2 bg-surface-light border border-border rounded-lg text-text text-sm">
         </div>
-        
-        <div class="form-group">
-            <label>Transcription-Modell</label>
-            <input type="text" name="transcription_model" value="{{ config.transcription_model }}" placeholder="whisper-large-v3-turbo">
+
+        <div class="mb-4">
+            <label class="block text-sm font-medium text-text mb-1">Transcription-Modell</label>
+            <input type="text" name="transcription_model" value="{{ config.transcription_model }}" placeholder="whisper-large-v3-turbo"
+                   class="w-full px-3 py-2 bg-surface-light border border-border rounded-lg text-text text-sm">
         </div>
-        
-        <div class="form-group">
-            <label>Clipfinder-Modell</label>
-            <input type="text" name="clipfinder_model" value="{{ config.clipfinder_model }}" placeholder="deepseek-v4-flash">
+
+        <div class="mb-4">
+            <label class="block text-sm font-medium text-text mb-1">Clipfinder-Modell</label>
+            <input type="text" name="clipfinder_model" value="{{ config.clipfinder_model }}" placeholder="deepseek-v4-flash"
+                   class="w-full px-3 py-2 bg-surface-light border border-border rounded-lg text-text text-sm">
         </div>
-        
-        <div class="form-group">
-            <label>Sprache</label>
-            <input type="text" name="language" value="{{ config.language }}" placeholder="de">
+
+        <div class="mb-4">
+            <label class="block text-sm font-medium text-text mb-1">Sprache</label>
+            <input type="text" name="language" value="{{ config.language }}" placeholder="de"
+                   class="w-full px-3 py-2 bg-surface-light border border-border rounded-lg text-text text-sm">
         </div>
-        
-        <button type="submit" class="btn btn-primary">Speichern</button>
+
+        <button type="submit"
+                class="bg-accent text-white px-4 py-2 rounded-lg hover:opacity-90 text-sm">Speichern</button>
     </form>
 </div>
 
-<div class="card">
-    <h2>Info</h2>
-    <p>Config wird in <code>~/.config/automation/config.env</code> gespeichert.</p>
-    <p>Aktuelle API-URL: <code>{{ config.api_base }}</code></p>
+<div class="bg-surface rounded-xl p-5 border border-border mb-4">
+    <h2 class="text-base font-semibold text-text mb-3">Info</h2>
+    <p class="text-sm text-text-muted">Config wird in <code class="font-mono text-sm bg-surface-light px-1.5 py-0.5 rounded">~/.config/automation/config.env</code> gespeichert.</p>
+    <p class="text-sm text-text-muted mt-1">Aktuelle API-URL: <code class="font-mono text-sm bg-surface-light px-1.5 py-0.5 rounded">{{ config.api_base }}</code></p>
 </div>
 {% endblock %}

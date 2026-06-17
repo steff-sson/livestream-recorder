@@ -1,0 +1,13 @@
+---
+services:
+  livestream-recorder:
+    build: .
+    container_name: livestream-recorder
+    environment:
+      - TZ=Europe/Berlin
+    volumes:
+      - ./data:/app/data
+      - ~/.config/automation:/home/appuser/.config/automation:ro
+    ports:
+      - "8500:8500"
+    restart: unless-stopped

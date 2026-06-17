@@ -14,7 +14,13 @@ dependencies = [
 ]
 
 [project.scripts]
-livestream-recorder = "app:main"
+livestream-recorder = "app:app"
+
+[tool.setuptools]
+py-modules = ["app", "models"]
+
+[tool.setuptools.packages.find]
+include = ["services*"]
 
 [build-system]
 requires = ["setuptools>=68"]
