@@ -6,15 +6,29 @@ Web-Tool für TV-Livestreams: Aufnahme → Transkription (Cortecs/OpenAI) → Tr
 - FastAPI + Jinja2 + SQLite (aiosqlite)
 - ffmpeg für Aufnahme/Schnitt
 - Cortecs/OpenAI API für Whisper-Transkription + deepseek-v4-flash Clipfinder
-- Config via ~/.config/automation/config.env
+- automation-themes (Tailwind CSS)
+- Config via CONFIG_PATH ENV (Fallback: ~/.config/automation/config.env)
 
 ## Commands
-- `make install` — venv + Dependencies
+- `make install` — venv + npm install
 - `make dev` — Startet Server auf Port 8500
 - `make test` — Führt Tests aus
+- `make css-build` — Tailwind CSS bauen
+- `make css-watch` — Tailwind CSS watch mode
+- `make docker-build` — Docker Image bauen
+- `make docker-up` — Docker Container starten
+- `make docker-down` — Docker Container stoppen
+
+## Docker
+Multi-stage Build: Node.js (CSS) → Python + ffmpeg
+Port: 8500 (kein Host-Mapping, nur net_cloud)
+SWAG: record.weitzel.app (Container-Name als Upstream)
 
 ## Config
-Liest aus ~/.config/automation/config.env:
+Config-Pfad über ENV-Variable:
+- CONFIG_PATH (default: ~/.config/automation/config.env)
+
+Variablen:
 - LIVESTREAM_API_KEY
 - LIVESTREAM_PROVIDER (cortecs|openai)
 - LIVESTREAM_API_BASE

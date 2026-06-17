@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "automation-themes/templates/_components.html" import status_badge, section_header %}
+{% from "automation-themes/templates/_components.html" import status_badge, section_header, card, input, btn %}
 
 {% block title %}Config - Livestream Recorder{% endblock %}
 
@@ -15,7 +15,7 @@
 <div class="bg-error/10 text-error border border-error/20 rounded-lg p-3 mb-4 text-sm">{{ error }}</div>
 {% endif %}
 
-<div class="bg-surface rounded-xl p-5 border border-border mb-4">
+{% call card() %}
     <h2 class="text-base font-semibold text-text mb-3">API-Einstellungen</h2>
     <form method="POST" action="/config">
         <div class="mb-4">
@@ -27,38 +27,18 @@
             </select>
         </div>
 
-        <div class="mb-4">
-            <label class="block text-sm font-medium text-text mb-1">API-Key</label>
-            <input type="password" name="api_key" value="{{ config.api_key }}" placeholder="sk-..."
-                   class="w-full px-3 py-2 bg-surface-light border border-border rounded-lg text-text text-sm">
-        </div>
+        {{ input("API-Key", "api_key", type="password", value=config.api_key, placeholder="sk-...") }}
+        {{ input("Transcription-Modell", "transcription_model", value=config.transcription_model, placeholder="whisper-large-v3-turbo") }}
+        {{ input("Clipfinder-Modell", "clipfinder_model", value=config.clipfinder_model, placeholder="deepseek-v4-flash") }}
+        {{ input("Sprache", "language", value=config.language, placeholder="de") }}
 
-        <div class="mb-4">
-            <label class="block text-sm font-medium text-text mb-1">Transcription-Modell</label>
-            <input type="text" name="transcription_model" value="{{ config.transcription_model }}" placeholder="whisper-large-v3-turbo"
-                   class="w-full px-3 py-2 bg-surface-light border border-border rounded-lg text-text text-sm">
-        </div>
-
-        <div class="mb-4">
-            <label class="block text-sm font-medium text-text mb-1">Clipfinder-Modell</label>
-            <input type="text" name="clipfinder_model" value="{{ config.clipfinder_model }}" placeholder="deepseek-v4-flash"
-                   class="w-full px-3 py-2 bg-surface-light border border-border rounded-lg text-text text-sm">
-        </div>
-
-        <div class="mb-4">
-            <label class="block text-sm font-medium text-text mb-1">Sprache</label>
-            <input type="text" name="language" value="{{ config.language }}" placeholder="de"
-                   class="w-full px-3 py-2 bg-surface-light border border-border rounded-lg text-text text-sm">
-        </div>
-
-        <button type="submit"
-                class="bg-accent text-white px-4 py-2 rounded-lg hover:opacity-90 text-sm">Speichern</button>
+        {{ btn("Speichern") }}
     </form>
-</div>
+{% endcall %}
 
-<div class="bg-surface rounded-xl p-5 border border-border mb-4">
+{% call card() %}
     <h2 class="text-base font-semibold text-text mb-3">Info</h2>
     <p class="text-sm text-text-muted">Config wird in <code class="font-mono text-sm bg-surface-light px-1.5 py-0.5 rounded">~/.config/automation/config.env</code> gespeichert.</p>
     <p class="text-sm text-text-muted mt-1">Aktuelle API-URL: <code class="font-mono text-sm bg-surface-light px-1.5 py-0.5 rounded">{{ config.api_base }}</code></p>
-</div>
+{% endcall %}
 {% endblock %}

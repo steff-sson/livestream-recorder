@@ -9,8 +9,9 @@ COPY templates/ ./templates/
 # Copy automation-themes templates into templates/ so:
 # 1. Tailwind content scanner can find them (tailwind.config.js)
 # 2. Jinja2 FileSystemLoader can resolve {% extends "automation-themes/templates/base.html" %}
+# Copy automation-themes templates — skip files that already exist as local overrides
 RUN mkdir -p templates/automation-themes/templates && \
-    cp -r node_modules/@steff-sson/automation-themes/templates/* templates/automation-themes/templates/
+    cp -rn node_modules/@steff-sson/automation-themes/templates/* templates/automation-themes/templates/ || true
 RUN npx @tailwindcss/cli -i ./static/css/style.css -o ./static/css/output.css --minify
 
 # Runtime stage

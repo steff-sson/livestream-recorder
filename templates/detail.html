@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "automation-themes/templates/_components.html" import status_badge, section_header %}
+{% from "automation-themes/templates/_components.html" import status_badge, section_header, card, btn %}
 
 {% block title %}{{ recording.name }} - Livestream Recorder{% endblock %}
 
@@ -9,7 +9,7 @@
 
 <h1 class="text-xl font-semibold text-text mb-4">{{ recording.name }}</h1>
 
-<div class="bg-surface rounded-xl p-5 border border-border mb-4">
+{% call card() %}
     <h2 class="text-base font-semibold text-text mb-3">Metadaten</h2>
     <div class="space-y-2 text-sm">
         <p><span class="font-medium text-text">URL:</span> <span class="text-text-muted break-all">{{ recording.url }}</span></p>
@@ -27,20 +27,18 @@
            class="bg-accent text-white px-4 py-2 rounded-lg hover:opacity-90 text-sm">Rohaufnahme laden</a>
         {% if recording.status == 'scheduled' %}
         <form method="POST" action="/recordings/{{ recording.id }}/start" class="inline">
-            <button type="submit"
-                    class="bg-success text-white px-4 py-2 rounded-lg hover:opacity-90 text-sm">Jetzt aufnehmen</button>
+            {{ btn("Jetzt aufnehmen") }}
         </form>
         {% endif %}
         <form method="POST" action="/recordings/{{ recording.id }}/delete" class="inline"
               onsubmit="return confirm('Recording wirklich löschen?')">
-            <button type="submit"
-                    class="bg-error text-white px-4 py-2 rounded-lg hover:opacity-90 text-sm">Löschen</button>
+            {{ btn("Löschen", variant="danger") }}
         </form>
     </div>
-</div>
+{% endcall %}
 
 {% if recording.status in ['done', 'transcribing', 'transcribed'] %}
-<div class="bg-surface rounded-xl p-5 border border-border mb-4">
+{% call card() %}
     <h2 class="text-base font-semibold text-text mb-3">Transkript</h2>
     {% if segments %}
     <div class="max-h-96 overflow-y-auto font-mono text-sm bg-surface-light p-4 rounded-lg">
@@ -54,13 +52,12 @@
     {% else %}
     <p class="text-text-muted text-sm">Transkript wird geladen...</p>
     <form method="POST" action="/recordings/{{ recording.id }}/retranscribe" class="mt-4">
-        <button type="submit"
-                class="bg-accent text-white px-4 py-2 rounded-lg hover:opacity-90 text-sm">Transkribieren</button>
+        {{ btn("Transkribieren") }}
     </form>
     {% endif %}
-</div>
+{% endcall %}
 
-<div class="bg-surface rounded-xl p-5 border border-border mb-4">
+{% call card() %}
     <h2 class="text-base font-semibold text-text mb-3">Clip-Vorschläge</h2>
     {% if clips %}
     {% for clip in clips %}
@@ -81,13 +78,10 @@
             </div>
             <p class="text-sm text-text-muted mb-2"><span class="font-medium text-text">Begründung:</span> {{ clip.llm_reason }}</p>
             <div class="flex gap-2 mt-2">
-                <button type="submit"
-                        class="bg-accent text-white px-4 py-2 rounded-lg hover:opacity-90 text-sm">
-                    {% if clip.status == 'proposed' %}Clip schneiden{% else %}Neu schneiden{% endif %}
-                </button>
+                {{ btn("Clip schneiden" if clip.status == 'proposed' else "Neu schneiden") }}
                 {% if clip.status == 'cut' %}
                 <a href="/clips/{{ clip.id }}/download"
-                   class="bg-success text-white px-4 py-2 rounded-lg hover:opacity-90 text-sm">MP4 laden</a>
+                   class="bg-accent text-white px-4 py-2 rounded-lg hover:opacity-90 text-sm">MP4 laden</a>
                 {% endif %}
             </div>
         </form>
@@ -102,8 +96,7 @@
         <div class="mt-2">
             <form method="POST" action="/clips/{{ clip.id }}/delete" class="inline"
                   onsubmit="return confirm('Clip wirklich löschen?')">
-                <button type="submit"
-                        class="bg-error text-white px-4 py-2 rounded-lg hover:opacity-90 text-sm">Löschen</button>
+                {{ btn("Löschen", variant="danger") }}
             </form>
         </div>
     </div>
@@ -114,15 +107,10 @@
 
     <form method="POST" action="/recordings/{{ recording.id }}/search"
           onsubmit="var b=this.querySelector('button'); if(b){b.textContent='Suche läuft...'; b.disabled=true;}">
-        <div class="mb-4">
-            <label class="block text-sm font-medium text-text mb-1">Triggerwort suchen</label>
-            <input type="text" name="trigger_word" placeholder="z.B. Maike Finnern" required
-                   class="w-full px-3 py-2 bg-surface-light border border-border rounded-lg text-text text-sm">
-        </div>
-        <button type="submit"
-                class="bg-accent text-white px-4 py-2 rounded-lg hover:opacity-90 text-sm">Suchen & Clip vorschlagen</button>
+        {{ input("Triggerwort suchen", "trigger_word", required=true, placeholder="z.B. Maike Finnern") }}
+        {{ btn("Suchen & Clip vorschlagen") }}
     </form>
-</div>
+{% endcall %}
 {% endif %}
 
 <div class="mt-4">
