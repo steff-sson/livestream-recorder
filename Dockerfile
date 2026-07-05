@@ -2,7 +2,9 @@
 FROM node:20-alpine AS build
 WORKDIR /build
 COPY package*.json ./
-RUN git config --global url."https://github.com/".insteadOf "ssh://git@github.com/" && npm ci
+RUN apk add --no-cache git && \
+    git config --global url."https://github.com/".insteadOf "ssh://git@github.com/" && \
+    npm ci
 COPY tailwind.config.js .
 COPY static/css/ ./static/css/
 COPY templates/ ./templates/
