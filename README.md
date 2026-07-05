@@ -65,12 +65,12 @@ LIVESTREAM_LANGUAGE=de
 ## Deployment (Docker)
 
 ```bash
-# Build & Start (aus /home/stef/docker/)
+# Build & Start (aus ~/docker/)
 docker compose build livestream-recorder
 docker compose up -d livestream-recorder
 ```
 
-Container läuft in `net_cloud`, SWAG-Proxy über `record.weitzel.app`.
+Container läuft in `net_cloud`. Reverse Proxy via SWAG.
 
 ### Volume-Struktur
 

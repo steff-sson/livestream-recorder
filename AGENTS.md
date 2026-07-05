@@ -22,7 +22,7 @@ Web-Tool für TV-Livestreams: Aufnahme → Transkription (Cortecs/OpenAI) → Tr
 ## Docker
 Multi-stage Build: Node.js (CSS) → Python + ffmpeg
 Port: 8500 (kein Host-Mapping, nur net_cloud)
-SWAG: record.weitzel.app (Container-Name als Upstream)
+Reverse Proxy via SWAG, Container-Name als Upstream
 
 ## Config
 Config-Pfad über ENV-Variable:
