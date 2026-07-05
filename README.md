@@ -24,6 +24,8 @@ make install
 
 # 2. Config eintragen (oder über Web UI)
 # ~/.config/automation/config.env (oder /app/config/config.env in Docker)
+# Oder von Vorlage kopieren:
+cp .env.example ~/.config/automation/config.env
 
 # 3. Server starten
 make dev
@@ -71,6 +73,8 @@ docker compose up -d livestream-recorder
 ```
 
 Container läuft in `net_cloud`. Reverse Proxy via SWAG.
+
+> **Hinweis:** Das Dockerfile nutzt `git config url.https://.insteadOf ssh://`, damit `npm ci` im Build-Kontext ohne SSH-Key funktioniert.
 
 ### Volume-Struktur
 

@@ -23,6 +23,8 @@ Web-Tool für TV-Livestreams: Aufnahme → Transkription (Cortecs/OpenAI) → Tr
 Multi-stage Build: Node.js (CSS) → Python + ffmpeg
 Port: 8500 (kein Host-Mapping, nur net_cloud)
 Reverse Proxy via SWAG, Container-Name als Upstream
+- **.env.example:** Vorlage für Config-Variablen (LLM, Transkription, Recording)
+- **Dockerfile:** `git config`-Fix für `npm ci` ohne SSH-Key im CI
 
 ## Config
 Config-Pfad über ENV-Variable:
