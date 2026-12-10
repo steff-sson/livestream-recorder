@@ -24,6 +24,12 @@ from sqlalchemy.orm import Session
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
+# Eigene Test-DB, vor dem App-Import gesetzt: die echte data/livestream.db wird nie beschrieben.
+SMOKE_DB = Path(os.environ.get("SMOKE_DB_PATH", os.path.expanduser("~/tmp/livestream-recorder-smoke/smoke.db"))).resolve()
+assert SMOKE_DB != (ROOT / "data" / "livestream.db").resolve(), "Smoke-Test darf nicht auf die echte DB zeigen"
+SMOKE_DB.parent.mkdir(parents=True, exist_ok=True)
+os.environ["LIVESTREAM_DB_PATH"] = str(SMOKE_DB)
+
 import app as app_module  # noqa: E402
 from models import Recording, SYNC_DATABASE_URL  # noqa: E402
 

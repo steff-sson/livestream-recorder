@@ -1,30 +1,24 @@
 {% extends "base.html" %}
-{% from "weitzelnet/_components.html" import status_badge, section_header, card, input, btn %}
+{% from "weitzelnet/_components.html" import status_badge, section_header, card, input, btn, select, alert %}
 
 {% block title %}Config - Livestream Recorder{% endblock %}
 
 {% block content %}
 
-<h1 class="app-page-title">Config</h1>
+<h1 class="wn-page-title">Config</h1>
 
 {% if success %}
-<div class="app-alert app-alert-success">Config gespeichert!</div>
+{{ alert("Config gespeichert!", variant="success") }}
 {% endif %}
 
 {% if error %}
-<div class="app-alert app-alert-error">{{ error }}</div>
+{{ alert(error, variant="error") }}
 {% endif %}
 
 {% call card() %}
     <h2 class="wn-card-title">API-Einstellungen</h2>
     <form method="POST" action="/config">
-        <div class="app-field">
-            <label class="app-label" for="provider">Provider</label>
-            <select id="provider" name="provider" class="app-select">
-                <option value="cortecs" {% if config.provider == 'cortecs' %}selected{% endif %}>Cortecs</option>
-                <option value="openai" {% if config.provider == 'openai' %}selected{% endif %}>OpenAI</option>
-            </select>
-        </div>
+        {{ select("Provider", "provider", [("cortecs", "Cortecs"), ("openai", "OpenAI")], value=config.provider, id="provider") }}
 
         {{ input("API-Key", "api_key", type="password", value=config.api_key, placeholder="sk-...") }}
         {{ input("Transcription-Modell", "transcription_model", value=config.transcription_model, placeholder="whisper-large-v3-turbo") }}
@@ -37,7 +31,7 @@
 
 {% call card() %}
     <h2 class="wn-card-title">Info</h2>
-    <p class="app-muted">Config wird in <code class="app-code">~/.config/automation/config.env</code> gespeichert.</p>
-    <p class="app-muted">Aktuelle API-URL: <code class="app-code">{{ config.api_base }}</code></p>
+    <p class="wn-card-text">Config wird in <code class="wn-mono">~/.config/automation/config.env</code> gespeichert.</p>
+    <p class="wn-card-text">Aktuelle API-URL: <code class="wn-mono">{{ config.api_base }}</code></p>
 {% endcall %}
 {% endblock %}

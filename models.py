@@ -1,14 +1,17 @@
 from __future__ import annotations
 
 import datetime
+import os
 from pathlib import Path
 
 from sqlalchemy import Float, ForeignKey, Integer, Text, create_engine, func
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
-ASYNC_DATABASE_URL = "sqlite+aiosqlite:///" + str(Path(__file__).parent / "data" / "livestream.db")
-SYNC_DATABASE_URL = "sqlite:///" + str(Path(__file__).parent / "data" / "livestream.db")
+# LIVESTREAM_DB_PATH überschreibt den Pfad (Smoke-Tests nutzen eine eigene DB).
+DB_FILE = Path(os.environ.get("LIVESTREAM_DB_PATH") or Path(__file__).parent / "data" / "livestream.db")
+ASYNC_DATABASE_URL = "sqlite+aiosqlite:///" + str(DB_FILE)
+SYNC_DATABASE_URL = "sqlite:///" + str(DB_FILE)
 DATABASE_URL = ASYNC_DATABASE_URL
 
 

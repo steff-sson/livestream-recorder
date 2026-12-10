@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "weitzelnet/_components.html" import status_badge, section_header, card, input, btn %}
+{% from "weitzelnet/_components.html" import status_badge, section_header, card, input, btn, alert %}
 
 {% block title %}Dashboard - Livestream Recorder{% endblock %}
 
@@ -7,26 +7,23 @@
 
 {% set status_map = {'scheduled': 'warning', 'recording': 'running', 'transcribing': 'running', 'done': 'success', 'error': 'error', 'proposed': 'warning', 'approved': 'success', 'cut': 'success'} %}
 
-<h1 class="app-page-title">Livestream Recorder</h1>
+<h1 class="wn-page-title">Livestream Recorder</h1>
 
 {% if url_error %}
-<div class="app-alert app-alert-error">{{ url_error }}</div>
+{{ alert(url_error, variant="error") }}
 {% endif %}
 
 {% call card() %}
     <h2 class="wn-card-title">Neue Aufnahme</h2>
     <form method="POST" action="/recordings">
         {{ input("Name", "name", required=true, placeholder="z.B. ARD Morgenmagazin 15.06.") }}
-        <div class="app-field">
-            <label class="app-label" for="station-name">Sender</label>
-            <div class="app-row">
-                <input type="text" id="station-name" class="wn-input" placeholder="z.B. Das Erste, ZDF, phoenix">
-                <button type="button" class="wn-btn wn-btn-secondary" onclick="findStation()">Suchen</button>
-            </div>
+        <div class="app-row">
+            {{ input("Sender", "station", id="station-name", placeholder="z.B. Das Erste, ZDF, phoenix") }}
+            {{ btn("Suchen", type="button", variant="secondary", id="find-station-btn", attrs={"onclick": "findStation()"}) }}
         </div>
         {{ input("HLS-Stream URL", "url", type="url", required=true, placeholder="https://daserste-live.ard-mcdn.de/daserste/live/hls/de/master.m3u8") }}
-        <div class="app-field">
-            <label class="app-label">Startzeit</label>
+        <div class="wn-field">
+            <label class="wn-label">Startzeit</label>
             <div class="app-row">
                 <input type="date" name="start_date" required class="wn-input">
                 <input type="time" name="start_time" required class="wn-input">
@@ -63,14 +60,14 @@
                 <td>{{ r.trigger_words }}</td>
                 <td>{{ status_badge(status_map.get(r.status, r.status)) }}</td>
                 <td>
-                    <a href="/recordings/{{ r.id }}" class="wn-btn wn-btn-primary">Details</a>
+                    {{ btn("Details", href="/recordings/" ~ r.id) }}
                 </td>
             </tr>
             {% endfor %}
         </tbody>
     </table>
     {% else %}
-    <p class="app-muted">Keine Aufnahmen vorhanden.</p>
+    <p class="wn-card-text">Keine Aufnahmen vorhanden.</p>
     {% endif %}
 {% endcall %}
 

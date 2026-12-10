@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "weitzelnet/_components.html" import status_badge, section_header, card, input, btn %}
+{% from "weitzelnet/_components.html" import status_badge, section_header, card, input, btn, alert, metric_card %}
 
 {% block title %}{{ recording.name }} - Livestream Recorder{% endblock %}
 
@@ -7,23 +7,24 @@
 
 {% set status_map = {'scheduled': 'warning', 'recording': 'running', 'transcribing': 'running', 'done': 'success', 'error': 'error', 'proposed': 'warning', 'approved': 'success', 'cut': 'success'} %}
 
-<h1 class="app-page-title">{{ recording.name }}</h1>
+<h1 class="wn-page-title">{{ recording.name }}</h1>
 
 {% call card() %}
     <h2 class="wn-card-title">Metadaten</h2>
-    <div class="app-meta">
-        <p><span class="app-meta-key">URL:</span> <span class="app-meta-value app-break">{{ recording.url }}</span></p>
-        <p><span class="app-meta-key">Startzeit:</span> <span class="app-meta-value">{{ recording.start_time }}</span></p>
-        <p><span class="app-meta-key">Dauer:</span> <span class="app-meta-value">{{ recording.duration_minutes }} Minuten</span></p>
-        <p><span class="app-meta-key">Triggerwörter:</span> <span class="app-meta-value">{{ recording.trigger_words }}</span></p>
-        <p><span class="app-meta-key">Status:</span> {{ status_badge(status_map.get(recording.status, recording.status)) }}</p>
-        {% if recording.error_message %}
-        <p><span class="app-danger-text">Fehler:</span> <span class="app-danger-text">{{ recording.error_message }}</span></p>
-        {% endif %}
+    <div class="wn-metric">
+        <span class="wn-metric-label">URL</span>
+        <span class="wn-metric-value app-break">{{ recording.url }}</span>
     </div>
+    {{ metric_card("Startzeit", recording.start_time) }}
+    {{ metric_card("Dauer", recording.duration_minutes ~ " Minuten") }}
+    {{ metric_card("Triggerwörter", recording.trigger_words) }}
+    {{ metric_card("Status", "", status_map.get(recording.status, recording.status)) }}
+    {% if recording.error_message %}
+    {{ alert(recording.error_message, variant="error", title="Fehler") }}
+    {% endif %}
 
     <div class="app-actions">
-        <a href="/recordings/{{ recording.id }}/download" class="wn-btn wn-btn-primary">Rohaufnahme laden</a>
+        {{ btn("Rohaufnahme laden", href="/recordings/" ~ recording.id ~ "/download") }}
         {% if recording.status == 'scheduled' %}
         <form method="POST" action="/recordings/{{ recording.id }}/start">
             {{ btn("Jetzt aufnehmen") }}
@@ -40,16 +41,9 @@
 {% call card() %}
     <h2 class="wn-card-title">Transkript</h2>
     {% if segments %}
-    <div class="app-transcript">
-        {% for seg in segments %}
-        <div class="app-transcript-line">
-            <span class="app-muted">[{{ seg.start_display }}]</span>
-            {{ seg.text }}
-        </div>
-        {% endfor %}
-    </div>
+    <div class="wn-code-block wn-code-wrap">{% for seg in segments %}<div><span class="wn-metric-label">[{{ seg.start_display }}]</span> {{ seg.text }}</div>{% endfor %}</div>
     {% else %}
-    <p class="app-muted">Transkript wird geladen...</p>
+    <p class="wn-card-text">Transkript wird geladen...</p>
     <form method="POST" action="/recordings/{{ recording.id }}/retranscribe">
         {{ btn("Transkribieren") }}
     </form>
@@ -61,32 +55,29 @@
     {% if clips %}
     {% for clip in clips %}
     <div class="app-clip">
-        <h3 class="app-clip-title">
+        <h3 class="wn-card-title">
             🔍 "{{ clip.trigger_word }}" — {{ status_badge(status_map.get(clip.status, clip.status)) }}
         </h3>
 
         {% if clip.status in ['proposed', 'cut'] %}
         <form method="POST" action="/clips/{{ clip.id }}/update">
-            <div class="app-row app-field">
-                <span class="app-meta-key">Start:</span>
+            <div class="app-row">
+                <span class="wn-metric-value">Start:</span>
                 <input type="text" name="start_display" value="{{ clip.start_display }}" class="wn-input app-time-input">
-                <span class="app-meta-key">Ende:</span>
+                <span class="wn-metric-value">Ende:</span>
                 <input type="text" name="end_display" value="{{ clip.end_display }}" class="wn-input app-time-input">
             </div>
-            <p class="app-muted"><span class="app-meta-key">Begründung:</span> {{ clip.llm_reason }}</p>
+            <p class="wn-card-text"><span class="wn-metric-value">Begründung:</span> {{ clip.llm_reason }}</p>
             <div class="app-actions">
                 {{ btn("Clip schneiden" if clip.status == 'proposed' else "Neu schneiden") }}
                 {% if clip.status == 'cut' %}
-                <a href="/clips/{{ clip.id }}/download" class="wn-btn wn-btn-primary">MP4 laden</a>
+                {{ btn("MP4 laden", href="/clips/" ~ clip.id ~ "/download") }}
                 {% endif %}
             </div>
         </form>
         {% else %}
-        <div class="app-meta">
-            <p><span class="app-meta-key">Start:</span> <span class="app-meta-value">{{ clip.start_display }}</span>
-               <span class="app-meta-key app-meta-gap">Ende:</span> <span class="app-meta-value">{{ clip.end_display }}</span></p>
-            <p><span class="app-meta-key">Begründung:</span> <span class="app-meta-value">{{ clip.llm_reason }}</span></p>
-        </div>
+        <p class="wn-card-text"><span class="wn-metric-value">Start:</span> {{ clip.start_display }} &nbsp; <span class="wn-metric-value">Ende:</span> {{ clip.end_display }}</p>
+        <p class="wn-card-text"><span class="wn-metric-value">Begründung:</span> {{ clip.llm_reason }}</p>
         {% endif %}
 
         <div class="app-actions">
@@ -98,7 +89,7 @@
     </div>
     {% endfor %}
     {% else %}
-    <p class="app-muted">Keine Clips gefunden. Führen Sie eine Suche durch:</p>
+    <p class="wn-card-text">Keine Clips gefunden. Führen Sie eine Suche durch:</p>
     {% endif %}
 
     <form method="POST" action="/recordings/{{ recording.id }}/search"
@@ -109,7 +100,5 @@
 {% endcall %}
 {% endif %}
 
-<div class="app-back">
-    <a href="/" class="wn-btn wn-btn-primary">← Zurück zum Dashboard</a>
-</div>
+{{ btn("← Zurück zum Dashboard", href="/") }}
 {% endblock %}
