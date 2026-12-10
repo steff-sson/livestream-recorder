@@ -95,6 +95,12 @@ jobs:
           python -m pip install ".[test]"
           python -m playwright install chromium
 
+      # theme/ ist gitignored (make theme) → Templates aus dem dist-Checkout bereitstellen, wie make theme es tut
+      - name: Theme-Templates bereitstellen
+        run: |
+          mkdir -p theme/weitzelnet
+          cp weitzelnet-ui-dist/v1/templates/*.html theme/weitzelnet/
+
       - name: Browser-Smoke-Test (Layout gegen Theme-Stand)
         env:
           WN_BASE: ${{ env.THEME_BASE }}
