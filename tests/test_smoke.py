@@ -5,6 +5,8 @@
   Konsolenfehler, Theme-Stylesheet (ui.weitzelnet.com) und horizontales Scrollen bei
   1440px und 390px. Screenshots nach SMOKE_SCREENSHOT_DIR.
   Übersprungen, wenn playwright fehlt oder kein Chromium startet.
+  THEME_BASE (Default https://ui.weitzelnet.com/v1) setzt die Theme-Basis für die Prüfungen;
+  WN_BASE muss im selben Prozess-Env für die App gesetzt sein.
 """
 
 import os
@@ -25,7 +27,7 @@ sys.path.insert(0, str(ROOT))
 import app as app_module  # noqa: E402
 from models import Recording, SYNC_DATABASE_URL  # noqa: E402
 
-THEME_CSS_PREFIX = "https://ui.weitzelnet.com/v1/"
+THEME_CSS_PREFIX = os.environ.get("THEME_BASE", "https://ui.weitzelnet.com/v1").rstrip("/") + "/"
 SMOKE_PORT = int(os.environ.get("SMOKE_PORT", "5103"))
 SCREENSHOT_DIR = Path(os.environ.get("SMOKE_SCREENSHOT_DIR", os.path.expanduser("~/tmp/phase2/livestream-recorder")))
 VIEWPORTS = {"desktop": (1440, 900), "mobile": (390, 844)}

@@ -32,6 +32,9 @@ app = FastAPI(title="Livestream Recorder", lifespan=lifespan)
 app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
 THEME_DIR = BASE_DIR / "theme"  # weitzelnet-ui Templates (make theme)
 jinja_env = Environment(loader=FileSystemLoader([str(TEMPLATE_DIR), str(THEME_DIR)]))
+# Theme-Basis überschreibbar (CI-Smoke-Test lädt Theme vom Runner); ohne WN_BASE gilt der Default im base.html
+if os.environ.get("WN_BASE"):
+    jinja_env.globals["wn_base"] = os.environ["WN_BASE"]
 
 
 def render(name: str, context: dict = None) -> HTMLResponse:
