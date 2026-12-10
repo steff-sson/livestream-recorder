@@ -168,3 +168,37 @@ def test_browser_smoke(live_server):
         _delete_recordings(ids)
 
     assert not failures, "\n".join(failures)
+
+
+def test_station_search_fills_url(live_server):
+    """Regression: Suchen-Button muss /api/find-station aufrufen und das URL-Feld füllen.
+
+    Externe Radio-API wird per page.route gemockt, damit kein Netzwerkzugriff nötig ist.
+    """
+    sync_playwright = pytest.importorskip("playwright.sync_api").sync_playwright
+    stream_url = "https://example.invalid/test-station/master.m3u8"
+    requested: list[str] = []
+
+    def fake_find_station(route):
+        requested.append(route.request.url)
+        route.fulfill(status=200, content_type="application/json", body=f'{{"url": "{stream_url}"}}')
+
+    with sync_playwright() as p:
+        try:
+            browser = _launch_chromium(p)
+        except Exception as e:  # kein Browser verfügbar
+            pytest.skip(f"Chromium nicht startbar: {e}")
+        try:
+            page = browser.new_page()
+            page.route("**/api/find-station*", fake_find_station)
+            page.goto(live_server + "/", wait_until="networkidle")
+            page.fill("#station-name", "Das Erste")
+            page.get_by_role("button", name="Suchen").click()
+            page.wait_for_function(
+                "() => document.querySelector('input[name=\"url\"]').value !== ''", timeout=5000
+            )
+            assert requested, "Suchen-Button hat keine Anfrage an /api/find-station ausgelöst"
+            assert "name=Das%20Erste" in requested[0], requested[0]
+            assert page.input_value('input[name="url"]') == stream_url
+        finally:
+            browser.close()

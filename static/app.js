@@ -9,7 +9,8 @@ function findStation() {
         .then(function(response) { return response.json(); })
         .then(function(data) {
             if (data.url) {
-                document.getElementById('stream-url').value = data.url;
+                // Feld kommt aus dem Theme-Macro input() ohne id, daher über name
+                document.querySelector('input[name="url"]').value = data.url;
             } else {
                 alert('Sender "' + name + '" nicht gefunden. URL manuell eingeben.');
             }

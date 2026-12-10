@@ -21,7 +21,7 @@
             <label class="app-label" for="station-name">Sender</label>
             <div class="app-row">
                 <input type="text" id="station-name" class="wn-input" placeholder="z.B. Das Erste, ZDF, phoenix">
-                {{ btn("Suchen", type="button", variant="secondary") }}
+                <button type="button" class="wn-btn wn-btn-secondary" onclick="findStation()">Suchen</button>
             </div>
         </div>
         {{ input("HLS-Stream URL", "url", type="url", required=true, placeholder="https://daserste-live.ard-mcdn.de/daserste/live/hls/de/master.m3u8") }}
