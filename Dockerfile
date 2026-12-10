@@ -17,18 +17,16 @@ RUN mkdir -p templates/automation-themes/templates && \
 RUN npx @tailwindcss/cli -i ./static/css/style.css -o ./static/css/output.css --minify
 
 # Runtime stage
-FROM python:3.12-slim
-RUN apt-get update && apt-get upgrade -y && apt-get install -y --no-install-recommends \
-    ffmpeg \
-    && pip install --no-cache-dir --upgrade pip \
-    && rm -rf /var/lib/apt/lists/*
+FROM python:3.12-alpine
+RUN apk upgrade --no-cache && apk add --no-cache ffmpeg tzdata \
+    && pip install --no-cache-dir --upgrade pip
 WORKDIR /app
 COPY --from=build /build/static/css/output.css ./static/css/output.css
 COPY . .
 # Copy merged templates from build stage (includes automation-themes)
 COPY --from=build /build/templates/ ./templates/
 RUN python3 -m venv .venv && .venv/bin/pip install --no-cache-dir --upgrade pip && .venv/bin/pip install --no-cache-dir .
-RUN useradd -m -u 1000 appuser && mkdir -p /app/data && chown -R appuser:appuser /app
+RUN adduser -D -u 1000 appuser && mkdir -p /app/data && chown -R appuser:appuser /app
 USER appuser
 EXPOSE 8500
 CMD [".venv/bin/uvicorn", "app:app", "--host", "0.0.0.0", "--port", "8500"]
