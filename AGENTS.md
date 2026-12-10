@@ -6,26 +6,25 @@ Web-Tool für TV-Livestreams: Aufnahme → Transkription (Cortecs/OpenAI) → Tr
 - FastAPI + Jinja2 + SQLite (aiosqlite)
 - ffmpeg für Aufnahme/Schnitt
 - Cortecs/OpenAI API für Whisper-Transkription + deepseek-v4-flash Clipfinder
-- automation-themes (Tailwind CSS)
+- weitzelnet-ui (Laufzeit-CSS von ui.weitzelnet.com/v1, Templates via `make theme` nach `theme/weitzelnet/`)
 - Config via CONFIG_PATH ENV (Fallback: ~/.config/automation/config.env)
 
 ## Commands
-- `make install` — venv + npm install
+- `make install` — venv + Theme-Templates holen
 - `make dev` — Startet Server auf Port 8500
-- `make test` — Führt Tests aus
-- `make css-build` — Tailwind CSS bauen
-- `make css-watch` — Tailwind CSS watch mode
+- `make test` — Führt Tests aus (Smoke + Browser-Check, Port 5103)
+- `make theme` — weitzelnet-ui Templates holen
 - `make docker-build` — Docker Image bauen
 - `make docker-up` — Docker Container starten
 - `make docker-down` — Docker Container stoppen
 
 ## Docker
-Multi-stage Build: Node.js (CSS) → python-alpine + ffmpeg (apk)
-CI baut ohne Cache mit frischer Basis; manueller Rebuild: `gh workflow run docker-build.yml`
+Multi-stage Build: Theme-Stage (`make theme`) → python-alpine + ffmpeg (apk)
+CI baut ohne Cache mit frischer Basis, testet per Smoke-Test lokal und pusht erst danach; manueller Rebuild: `gh workflow run docker-build.yml`
 Port: 8500 (kein Host-Mapping, nur net_cloud)
 Reverse Proxy via SWAG, Container-Name als Upstream
 - **.env.example:** Vorlage für Config-Variablen (LLM, Transkription, Recording)
-- **Dockerfile:** `git config`-Fix für `npm ci` ohne SSH-Key im CI
+- **Dockerfile:** Theme-Templates per Tarball (`make theme`), kein npm
 
 ## Config
 Config-Pfad über ENV-Variable:

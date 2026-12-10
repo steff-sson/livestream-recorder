@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "automation-themes/templates/_components.html" import status_badge, section_header, card, input, btn %}
+{% from "weitzelnet/_components.html" import status_badge, section_header, card, input, btn %}
 
 {% block title %}Dashboard - Livestream Recorder{% endblock %}
 
@@ -7,32 +7,29 @@
 
 {% set status_map = {'scheduled': 'warning', 'recording': 'running', 'transcribing': 'running', 'done': 'success', 'error': 'error', 'proposed': 'warning', 'approved': 'success', 'cut': 'success'} %}
 
-<h1 class="text-xl font-semibold text-text mb-4">Livestream Recorder</h1>
+<h1 class="app-page-title">Livestream Recorder</h1>
 
 {% if url_error %}
-<div class="bg-error/10 text-error border border-error/20 rounded-lg p-3 mb-4 text-sm">{{ url_error }}</div>
+<div class="app-alert app-alert-error">{{ url_error }}</div>
 {% endif %}
 
 {% call card() %}
-    <h2 class="text-base font-semibold text-text mb-3">Neue Aufnahme</h2>
+    <h2 class="wn-card-title">Neue Aufnahme</h2>
     <form method="POST" action="/recordings">
         {{ input("Name", "name", required=true, placeholder="z.B. ARD Morgenmagazin 15.06.") }}
-        <div class="mb-4">
-            <label class="block text-sm font-medium text-text mb-1">Sender</label>
-            <div class="flex gap-2">
-                <input type="text" id="station-name" placeholder="z.B. Das Erste, ZDF, phoenix"
-                       class="flex-1 px-3 py-2 bg-surface-light border border-border rounded-lg text-text text-sm">
-                {{ btn("Suchen", type="button") }}
+        <div class="app-field">
+            <label class="app-label" for="station-name">Sender</label>
+            <div class="app-row">
+                <input type="text" id="station-name" class="wn-input" placeholder="z.B. Das Erste, ZDF, phoenix">
+                {{ btn("Suchen", type="button", variant="secondary") }}
             </div>
         </div>
         {{ input("HLS-Stream URL", "url", type="url", required=true, placeholder="https://daserste-live.ard-mcdn.de/daserste/live/hls/de/master.m3u8") }}
-        <div class="mb-4">
-            <label class="block text-sm font-medium text-text mb-1">Startzeit</label>
-            <div class="flex gap-2">
-                <input type="date" name="start_date" required
-                       class="flex-1 px-3 py-2 bg-surface-light border border-border rounded-lg text-text text-sm">
-                <input type="time" name="start_time" required
-                       class="flex-1 px-3 py-2 bg-surface-light border border-border rounded-lg text-text text-sm">
+        <div class="app-field">
+            <label class="app-label">Startzeit</label>
+            <div class="app-row">
+                <input type="date" name="start_date" required class="wn-input">
+                <input type="time" name="start_time" required class="wn-input">
             </div>
         </div>
         {{ input("Dauer (Minuten)", "duration_minutes", type="number", required=true, value="210") }}
@@ -41,42 +38,39 @@
     </form>
 {% endcall %}
 
-{% call card(class="overflow-x-auto") %}
-    <h2 class="text-base font-semibold text-text mb-3">Aufnahmen</h2>
+{% call card(class="app-scroll") %}
+    <h2 class="wn-card-title">Aufnahmen</h2>
     {% if recordings %}
-    <div class="overflow-x-auto -mx-5 px-5">
-    <table class="w-full text-sm">
+    <table class="wn-table">
         <thead>
             <tr>
-                <th class="text-left py-2 px-3 text-text-muted font-medium border-b border-border">Name</th>
-                <th class="text-left py-2 px-3 text-text-muted font-medium border-b border-border">Startzeit</th>
-                <th class="text-left py-2 px-3 text-text-muted font-medium border-b border-border">Dauer</th>
-                <th class="text-left py-2 px-3 text-text-muted font-medium border-b border-border">Triggerwörter</th>
-                <th class="text-left py-2 px-3 text-text-muted font-medium border-b border-border">Status</th>
-                <th class="text-left py-2 px-3 text-text-muted font-medium border-b border-border">Aktionen</th>
+                <th>Name</th>
+                <th>Startzeit</th>
+                <th>Dauer</th>
+                <th>Triggerwörter</th>
+                <th>Status</th>
+                <th>Aktionen</th>
             </tr>
         </thead>
         <tbody>
             {% for r in recordings %}
             <tr>
-                <td class="py-2 px-3 border-b border-border/50">
-                    <a href="/recordings/{{ r.id }}" class="text-accent hover:underline">{{ r.name }}</a>
+                <td>
+                    <a href="/recordings/{{ r.id }}" class="app-link">{{ r.name }}</a>
                 </td>
-                <td class="py-2 px-3 border-b border-border/50">{{ r.start_time }}</td>
-                <td class="py-2 px-3 border-b border-border/50">{{ r.duration_minutes }} Min</td>
-                <td class="py-2 px-3 border-b border-border/50">{{ r.trigger_words }}</td>
-                <td class="py-2 px-3 border-b border-border/50">{{ status_badge(status_map.get(r.status, r.status)) }}</td>
-                <td class="py-2 px-3 border-b border-border/50">
-                    <a href="/recordings/{{ r.id }}"
-                       class="bg-accent text-white px-4 py-2 rounded-lg hover:opacity-90 text-sm">Details</a>
+                <td>{{ r.start_time }}</td>
+                <td>{{ r.duration_minutes }} Min</td>
+                <td>{{ r.trigger_words }}</td>
+                <td>{{ status_badge(status_map.get(r.status, r.status)) }}</td>
+                <td>
+                    <a href="/recordings/{{ r.id }}" class="wn-btn wn-btn-primary">Details</a>
                 </td>
             </tr>
             {% endfor %}
         </tbody>
     </table>
-    </div>
     {% else %}
-    <p class="text-text-muted text-sm">Keine Aufnahmen vorhanden.</p>
+    <p class="app-muted">Keine Aufnahmen vorhanden.</p>
     {% endif %}
 {% endcall %}
 

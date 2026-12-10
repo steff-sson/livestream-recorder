@@ -1,27 +1,26 @@
 {% extends "base.html" %}
-{% from "automation-themes/templates/_components.html" import status_badge, section_header, card, input, btn %}
+{% from "weitzelnet/_components.html" import status_badge, section_header, card, input, btn %}
 
 {% block title %}Config - Livestream Recorder{% endblock %}
 
 {% block content %}
 
-<h1 class="text-xl font-semibold text-text mb-4">Config</h1>
+<h1 class="app-page-title">Config</h1>
 
 {% if success %}
-<div class="bg-success/10 text-success border border-success/20 rounded-lg p-3 mb-4 text-sm">Config gespeichert!</div>
+<div class="app-alert app-alert-success">Config gespeichert!</div>
 {% endif %}
 
 {% if error %}
-<div class="bg-error/10 text-error border border-error/20 rounded-lg p-3 mb-4 text-sm">{{ error }}</div>
+<div class="app-alert app-alert-error">{{ error }}</div>
 {% endif %}
 
 {% call card() %}
-    <h2 class="text-base font-semibold text-text mb-3">API-Einstellungen</h2>
+    <h2 class="wn-card-title">API-Einstellungen</h2>
     <form method="POST" action="/config">
-        <div class="mb-4">
-            <label class="block text-sm font-medium text-text mb-1">Provider</label>
-            <select name="provider"
-                    class="w-full px-3 py-2 bg-surface-light border border-border rounded-lg text-text text-sm">
+        <div class="app-field">
+            <label class="app-label" for="provider">Provider</label>
+            <select id="provider" name="provider" class="app-select">
                 <option value="cortecs" {% if config.provider == 'cortecs' %}selected{% endif %}>Cortecs</option>
                 <option value="openai" {% if config.provider == 'openai' %}selected{% endif %}>OpenAI</option>
             </select>
@@ -37,8 +36,8 @@
 {% endcall %}
 
 {% call card() %}
-    <h2 class="text-base font-semibold text-text mb-3">Info</h2>
-    <p class="text-sm text-text-muted">Config wird in <code class="font-mono text-sm bg-surface-light px-1.5 py-0.5 rounded">~/.config/automation/config.env</code> gespeichert.</p>
-    <p class="text-sm text-text-muted mt-1">Aktuelle API-URL: <code class="font-mono text-sm bg-surface-light px-1.5 py-0.5 rounded">{{ config.api_base }}</code></p>
+    <h2 class="wn-card-title">Info</h2>
+    <p class="app-muted">Config wird in <code class="app-code">~/.config/automation/config.env</code> gespeichert.</p>
+    <p class="app-muted">Aktuelle API-URL: <code class="app-code">{{ config.api_base }}</code></p>
 {% endcall %}
 {% endblock %}

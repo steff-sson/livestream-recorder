@@ -30,7 +30,8 @@ async def lifespan(app):
 app = FastAPI(title="Livestream Recorder", lifespan=lifespan)
 
 app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
-jinja_env = Environment(loader=FileSystemLoader(str(TEMPLATE_DIR)))
+THEME_DIR = BASE_DIR / "theme"  # weitzelnet-ui Templates (make theme)
+jinja_env = Environment(loader=FileSystemLoader([str(TEMPLATE_DIR), str(THEME_DIR)]))
 
 
 def render(name: str, context: dict = None) -> HTMLResponse:

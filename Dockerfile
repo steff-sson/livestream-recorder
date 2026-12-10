@@ -1,30 +1,18 @@
-# Build stage: Tailwind CSS
-FROM node:20-alpine AS build
+# Theme-Templates holen: weitzelnet-ui (Branch dist, v1/templates/*) → theme/weitzelnet/
+FROM python:3.14-alpine AS theme
+RUN apk add --no-cache make curl
 WORKDIR /build
-COPY package*.json ./
-RUN apk add --no-cache git && \
-    git config --global url."https://github.com/".insteadOf "ssh://git@github.com/" && \
-    npm ci
-COPY tailwind.config.js .
-COPY static/css/ ./static/css/
-COPY templates/ ./templates/
-# Copy automation-themes templates into templates/ so:
-# 1. Tailwind content scanner can find them (tailwind.config.js)
-# 2. Jinja2 FileSystemLoader can resolve {% extends "automation-themes/templates/base.html" %}
-# Copy automation-themes templates — skip files that already exist as local overrides
-RUN mkdir -p templates/automation-themes/templates && \
-    cp -rn node_modules/@steff-sson/automation-themes/templates/* templates/automation-themes/templates/ || true
-RUN npx @tailwindcss/cli -i ./static/css/style.css -o ./static/css/output.css --minify
+COPY Makefile ./
+RUN make theme
 
 # Runtime stage
 FROM python:3.14-alpine
 RUN apk upgrade --no-cache && apk add --no-cache ffmpeg tzdata \
     && pip install --no-cache-dir --upgrade pip
 WORKDIR /app
-COPY --from=build /build/static/css/output.css ./static/css/output.css
 COPY . .
-# Copy merged templates from build stage (includes automation-themes)
-COPY --from=build /build/templates/ ./templates/
+# Theme-Templates aus dem Theme-Stage (theme/ steht in .dockerignore)
+COPY --from=theme /build/theme ./theme
 RUN python3 -m venv .venv && .venv/bin/pip install --no-cache-dir --upgrade pip && .venv/bin/pip install --no-cache-dir .
 RUN adduser -D -u 1000 appuser && mkdir -p /app/data && chown -R appuser:appuser /app
 USER appuser

@@ -12,7 +12,7 @@ Web-Tool für TV-Livestreams: Aufnahme → Transkription → Triggerwort-Suche �
 - **Clip-Schnitt** — ffmpeg extrahiert MP4 aus der Rohaufnahme (mit Video)
 - **Schedule-System** — asyncio-Loop startet Aufnahmen automatisch zur geplanten Zeit
 - **Sender-Suche** — HLS-URLs aus Free-TV/IPTV GitHub-Repo laden
-- **Web-Frontend** — Tailwind CSS via automation-themes
+- **Web-Frontend** — weitzelnet-ui (Laufzeit-CSS vom Theme-Host, Templates via `make theme`)
 
 ## Quick Start
 
@@ -55,11 +55,10 @@ LIVESTREAM_LANGUAGE=de
 
 | Target | Beschreibung |
 |--------|-------------|
-| `make install` | venv + npm install |
+| `make install` | venv + Theme-Templates holen |
 | `make dev` | uvicorn Dev-Server (Port 8500) |
-| `make test` | pytest |
-| `make css-build` | Tailwind CSS bauen |
-| `make css-watch` | Tailwind CSS watch mode |
+| `make test` | pytest (Smoke: Seiten, Browser-Check gegen das Theme auf Port 5103) |
+| `make theme` | weitzelnet-ui Templates holen → `theme/weitzelnet/` |
 | `make docker-build` | Docker Image bauen |
 | `make docker-up` | Docker Container starten |
 | `make docker-down` | Docker Container stoppen |
@@ -78,7 +77,7 @@ gh workflow run docker-build.yml
 
 Container läuft in `net_cloud`. Reverse Proxy via SWAG.
 
-> **Hinweis:** Das Dockerfile nutzt `git config url.https://.insteadOf ssh://`, damit `npm ci` im Build-Kontext ohne SSH-Key funktioniert.
+> **Hinweis:** Das Dockerfile holt die Theme-Templates per `make theme` (Tarball von GitHub, kein npm). Der Workflow `docker-build.yml` baut lokal, testet das Image per Smoke-Test und pusht erst danach.
 
 ### Volume-Struktur
 
@@ -94,7 +93,7 @@ cloud/livestream-recorder/
 | Komponente | Technik |
 |---|---|
 | Backend | FastAPI + Jinja2 |
-| Theme | automation-themes (Tailwind CSS) |
+| Theme | weitzelnet-ui (Laufzeit-CSS, Jinja2-Templates) |
 | DB | SQLite (aiosqlite) |
 | Aufnahme | ffmpeg (HLS → .ts) |
 | Transkription | Cortecs/OpenAI API (voxtral) |
@@ -113,7 +112,6 @@ cloud/livestream-recorder/
 | uvicorn | BSD-3-Clause |
 | aiosqlite | MIT |
 | python-multipart | Apache-2.0 |
-| automation-themes | — (npm) |
 
 ## License
 

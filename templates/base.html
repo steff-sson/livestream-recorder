@@ -1,13 +1,14 @@
-{% extends "automation-themes/templates/base.html" %}
+{% extends "weitzelnet/base.html" %}
 
 {% block title %}Livestream Recorder{% endblock %}
 {% block mobile_icon %}play{% endblock %}
 {% block mobile_header %}Livestream Recorder{% endblock %}
 {% block sidebar_icon %}play{% endblock %}
 {% block sidebar_header %}Livestream Recorder{% endblock %}
+{% block app_css %}<link rel="stylesheet" href="/static/css/style.css">{% endblock %}
 
 {% block nav_items %}
-  {% from "automation-themes/templates/_components.html" import nav_item %}
+  {% from "weitzelnet/_components.html" import nav_item %}
   {{ nav_item("/", "layout-dashboard", "Dashboard", active=(request.url.path == "/")) }}
   {{ nav_item("/config", "settings", "Config", active=(request.url.path == "/config")) }}
 {% endblock %}

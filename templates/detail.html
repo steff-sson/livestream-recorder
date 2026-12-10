@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "automation-themes/templates/_components.html" import status_badge, section_header, card, btn %}
+{% from "weitzelnet/_components.html" import status_badge, section_header, card, input, btn %}
 
 {% block title %}{{ recording.name }} - Livestream Recorder{% endblock %}
 
@@ -7,30 +7,29 @@
 
 {% set status_map = {'scheduled': 'warning', 'recording': 'running', 'transcribing': 'running', 'done': 'success', 'error': 'error', 'proposed': 'warning', 'approved': 'success', 'cut': 'success'} %}
 
-<h1 class="text-xl font-semibold text-text mb-4">{{ recording.name }}</h1>
+<h1 class="app-page-title">{{ recording.name }}</h1>
 
 {% call card() %}
-    <h2 class="text-base font-semibold text-text mb-3">Metadaten</h2>
-    <div class="space-y-2 text-sm">
-        <p><span class="font-medium text-text">URL:</span> <span class="text-text-muted break-all">{{ recording.url }}</span></p>
-        <p><span class="font-medium text-text">Startzeit:</span> <span class="text-text-muted">{{ recording.start_time }}</span></p>
-        <p><span class="font-medium text-text">Dauer:</span> <span class="text-text-muted">{{ recording.duration_minutes }} Minuten</span></p>
-        <p><span class="font-medium text-text">Triggerwörter:</span> <span class="text-text-muted">{{ recording.trigger_words }}</span></p>
-        <p><span class="font-medium text-text">Status:</span> {{ status_badge(status_map.get(recording.status, recording.status)) }}</p>
+    <h2 class="wn-card-title">Metadaten</h2>
+    <div class="app-meta">
+        <p><span class="app-meta-key">URL:</span> <span class="app-meta-value app-break">{{ recording.url }}</span></p>
+        <p><span class="app-meta-key">Startzeit:</span> <span class="app-meta-value">{{ recording.start_time }}</span></p>
+        <p><span class="app-meta-key">Dauer:</span> <span class="app-meta-value">{{ recording.duration_minutes }} Minuten</span></p>
+        <p><span class="app-meta-key">Triggerwörter:</span> <span class="app-meta-value">{{ recording.trigger_words }}</span></p>
+        <p><span class="app-meta-key">Status:</span> {{ status_badge(status_map.get(recording.status, recording.status)) }}</p>
         {% if recording.error_message %}
-        <p><span class="font-medium text-error">Fehler:</span> <span class="text-error">{{ recording.error_message }}</span></p>
+        <p><span class="app-danger-text">Fehler:</span> <span class="app-danger-text">{{ recording.error_message }}</span></p>
         {% endif %}
     </div>
 
-    <div class="mt-4 flex flex-wrap gap-2">
-        <a href="/recordings/{{ recording.id }}/download"
-           class="bg-accent text-white px-4 py-2 rounded-lg hover:opacity-90 text-sm">Rohaufnahme laden</a>
+    <div class="app-actions">
+        <a href="/recordings/{{ recording.id }}/download" class="wn-btn wn-btn-primary">Rohaufnahme laden</a>
         {% if recording.status == 'scheduled' %}
-        <form method="POST" action="/recordings/{{ recording.id }}/start" class="inline">
+        <form method="POST" action="/recordings/{{ recording.id }}/start">
             {{ btn("Jetzt aufnehmen") }}
         </form>
         {% endif %}
-        <form method="POST" action="/recordings/{{ recording.id }}/delete" class="inline"
+        <form method="POST" action="/recordings/{{ recording.id }}/delete"
               onsubmit="return confirm('Recording wirklich löschen?')">
             {{ btn("Löschen", variant="danger") }}
         </form>
@@ -39,62 +38,59 @@
 
 {% if recording.status in ['done', 'transcribing', 'transcribed'] %}
 {% call card() %}
-    <h2 class="text-base font-semibold text-text mb-3">Transkript</h2>
+    <h2 class="wn-card-title">Transkript</h2>
     {% if segments %}
-    <div class="max-h-96 overflow-y-auto font-mono text-sm bg-surface-light p-4 rounded-lg">
+    <div class="app-transcript">
         {% for seg in segments %}
-        <div class="mb-2">
-            <span class="text-text-muted">[{{ seg.start_display }}]</span>
+        <div class="app-transcript-line">
+            <span class="app-muted">[{{ seg.start_display }}]</span>
             {{ seg.text }}
         </div>
         {% endfor %}
     </div>
     {% else %}
-    <p class="text-text-muted text-sm">Transkript wird geladen...</p>
-    <form method="POST" action="/recordings/{{ recording.id }}/retranscribe" class="mt-4">
+    <p class="app-muted">Transkript wird geladen...</p>
+    <form method="POST" action="/recordings/{{ recording.id }}/retranscribe">
         {{ btn("Transkribieren") }}
     </form>
     {% endif %}
 {% endcall %}
 
 {% call card() %}
-    <h2 class="text-base font-semibold text-text mb-3">Clip-Vorschläge</h2>
+    <h2 class="wn-card-title">Clip-Vorschläge</h2>
     {% if clips %}
     {% for clip in clips %}
-    <div class="border border-border rounded-xl p-4 mb-4">
-        <h3 class="text-sm font-semibold text-text mb-2">
+    <div class="app-clip">
+        <h3 class="app-clip-title">
             🔍 "{{ clip.trigger_word }}" — {{ status_badge(status_map.get(clip.status, clip.status)) }}
         </h3>
 
         {% if clip.status in ['proposed', 'cut'] %}
         <form method="POST" action="/clips/{{ clip.id }}/update">
-            <div class="flex items-center gap-3 mb-2 text-sm">
-                <span class="font-medium text-text">Start:</span>
-                <input type="text" name="start_display" value="{{ clip.start_display }}"
-                       class="w-24 px-2 py-1 bg-surface-light border border-border rounded text-text text-sm">
-                <span class="font-medium text-text">Ende:</span>
-                <input type="text" name="end_display" value="{{ clip.end_display }}"
-                       class="w-24 px-2 py-1 bg-surface-light border border-border rounded text-text text-sm">
+            <div class="app-row app-field">
+                <span class="app-meta-key">Start:</span>
+                <input type="text" name="start_display" value="{{ clip.start_display }}" class="wn-input app-time-input">
+                <span class="app-meta-key">Ende:</span>
+                <input type="text" name="end_display" value="{{ clip.end_display }}" class="wn-input app-time-input">
             </div>
-            <p class="text-sm text-text-muted mb-2"><span class="font-medium text-text">Begründung:</span> {{ clip.llm_reason }}</p>
-            <div class="flex gap-2 mt-2">
+            <p class="app-muted"><span class="app-meta-key">Begründung:</span> {{ clip.llm_reason }}</p>
+            <div class="app-actions">
                 {{ btn("Clip schneiden" if clip.status == 'proposed' else "Neu schneiden") }}
                 {% if clip.status == 'cut' %}
-                <a href="/clips/{{ clip.id }}/download"
-                   class="bg-accent text-white px-4 py-2 rounded-lg hover:opacity-90 text-sm">MP4 laden</a>
+                <a href="/clips/{{ clip.id }}/download" class="wn-btn wn-btn-primary">MP4 laden</a>
                 {% endif %}
             </div>
         </form>
         {% else %}
-        <div class="text-sm">
-            <p><span class="font-medium text-text">Start:</span> <span class="text-text-muted">{{ clip.start_display }}</span>
-               <span class="font-medium text-text ml-3">Ende:</span> <span class="text-text-muted">{{ clip.end_display }}</span></p>
-            <p class="mt-1"><span class="font-medium text-text">Begründung:</span> <span class="text-text-muted">{{ clip.llm_reason }}</span></p>
+        <div class="app-meta">
+            <p><span class="app-meta-key">Start:</span> <span class="app-meta-value">{{ clip.start_display }}</span>
+               <span class="app-meta-key app-meta-gap">Ende:</span> <span class="app-meta-value">{{ clip.end_display }}</span></p>
+            <p><span class="app-meta-key">Begründung:</span> <span class="app-meta-value">{{ clip.llm_reason }}</span></p>
         </div>
         {% endif %}
 
-        <div class="mt-2">
-            <form method="POST" action="/clips/{{ clip.id }}/delete" class="inline"
+        <div class="app-actions">
+            <form method="POST" action="/clips/{{ clip.id }}/delete"
                   onsubmit="return confirm('Clip wirklich löschen?')">
                 {{ btn("Löschen", variant="danger") }}
             </form>
@@ -102,7 +98,7 @@
     </div>
     {% endfor %}
     {% else %}
-    <p class="text-text-muted text-sm">Keine Clips gefunden. Führen Sie eine Suche durch:</p>
+    <p class="app-muted">Keine Clips gefunden. Führen Sie eine Suche durch:</p>
     {% endif %}
 
     <form method="POST" action="/recordings/{{ recording.id }}/search"
@@ -113,7 +109,7 @@
 {% endcall %}
 {% endif %}
 
-<div class="mt-4">
-    <a href="/" class="bg-accent text-white px-4 py-2 rounded-lg hover:opacity-90 text-sm">← Zurück zum Dashboard</a>
+<div class="app-back">
+    <a href="/" class="wn-btn wn-btn-primary">← Zurück zum Dashboard</a>
 </div>
 {% endblock %}

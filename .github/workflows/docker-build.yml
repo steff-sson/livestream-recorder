@@ -6,6 +6,9 @@ on:
 
 env:
   GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+  IMAGE: ghcr.io/steff-sson/livestream-recorder
+  SMOKE_IMAGE: livestream-recorder:smoke
+  SMOKE_CONTAINER: livestream-recorder-smoke
 
 jobs:
   build:
@@ -20,6 +23,48 @@ jobs:
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
 
+      # Build lokal laden (kein Push), damit der Smoke-Test das exakte Image prüft
+      - name: Build (lokal, ohne Push)
+        uses: docker/build-push-action@v5
+        with:
+          context: .
+          push: false
+          load: true
+          pull: true
+          no-cache: true
+          tags: ${{ env.SMOKE_IMAGE }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Smoke-Test
+        run: |
+          docker run -d --name "$SMOKE_CONTAINER" -p 8500:8500 "$SMOKE_IMAGE"
+          for i in $(seq 1 30); do
+            curl -fsS -o /dev/null http://localhost:8500/config && break
+            sleep 1
+          done
+          fail=0
+          for path in / /config /static/css/style.css /static/app.js; do
+            code=$(curl -s -o /dev/null -w '%{http_code}' "http://localhost:8500$path")
+            echo "$code $path"
+            [ "$code" = "200" ] || fail=1
+          done
+          # Theme-Templates müssen im Image liegen (Base + Macros)
+          docker exec "$SMOKE_CONTAINER" test -f theme/weitzelnet/base.html || fail=1
+          docker exec "$SMOKE_CONTAINER" test -f theme/weitzelnet/_components.html || fail=1
+          # Startseite muss das Theme-Stylesheet referenzieren
+          curl -fsS http://localhost:8500/ | grep -q 'ui.weitzelnet.com/v1/weitzelnet.css' || fail=1
+          if [ "$fail" -ne 0 ]; then
+            echo "Smoke-Test fehlgeschlagen"
+            docker logs "$SMOKE_CONTAINER" || true
+            exit 1
+          fi
+          echo "Smoke-Test OK"
+
+      - name: Container aufräumen
+        if: always()
+        run: docker rm -f "$SMOKE_CONTAINER" || true
+
       - name: Login to ghcr.io
         uses: docker/login-action@v3
         with:
@@ -27,15 +72,10 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Build and push
-        uses: docker/build-push-action@v5
-        with:
-          context: .
-          push: true
-          pull: true
-          no-cache: true
-          tags: |
-            ghcr.io/steff-sson/livestream-recorder:latest
-            ghcr.io/steff-sson/livestream-recorder:sha-${{ github.sha }}
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
+      # Erst nach bestandenem Smoke-Test: dasselbe lokale Image pushen
+      - name: Push
+        run: |
+          docker tag "$SMOKE_IMAGE" "$IMAGE:latest"
+          docker tag "$SMOKE_IMAGE" "$IMAGE:sha-$GITHUB_SHA"
+          docker push "$IMAGE:latest"
+          docker push "$IMAGE:sha-$GITHUB_SHA"

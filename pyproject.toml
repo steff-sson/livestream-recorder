@@ -13,6 +13,12 @@ dependencies = [
     "python-multipart>=0.0.9",
 ]
 
+[project.optional-dependencies]
+test = [
+    "pytest>=8",
+    "playwright>=1.45",
+]
+
 [project.scripts]
 livestream-recorder = "app:app"
 

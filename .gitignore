@@ -19,3 +19,4 @@ static/css/output.css
 *.wav
 *.ogg
 *.flac
+theme/
