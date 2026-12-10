@@ -67,9 +67,13 @@ LIVESTREAM_LANGUAGE=de
 ## Deployment (Docker)
 
 ```bash
-# Build & Start (aus ~/docker/)
-docker compose build livestream-recorder
+# Image kommt aus ghcr.io (CI bei Push auf main)
+# Update & Start (aus ~/docker/)
+docker compose pull livestream-recorder
 docker compose up -d livestream-recorder
+
+# Manueller Rebuild ohne Cache (z. B. für Security-Updates)
+gh workflow run docker-build.yml
 ```
 
 Container läuft in `net_cloud`. Reverse Proxy via SWAG.

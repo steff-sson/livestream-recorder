@@ -20,7 +20,8 @@ Web-Tool für TV-Livestreams: Aufnahme → Transkription (Cortecs/OpenAI) → Tr
 - `make docker-down` — Docker Container stoppen
 
 ## Docker
-Multi-stage Build: Node.js (CSS) → Python + ffmpeg
+Multi-stage Build: Node.js (CSS) → python-alpine + ffmpeg (apk)
+CI baut ohne Cache mit frischer Basis; manueller Rebuild: `gh workflow run docker-build.yml`
 Port: 8500 (kein Host-Mapping, nur net_cloud)
 Reverse Proxy via SWAG, Container-Name als Upstream
 - **.env.example:** Vorlage für Config-Variablen (LLM, Transkription, Recording)
