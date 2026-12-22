@@ -407,13 +407,14 @@ async def delete_recording(recording_id: int):
 
 @app.get("/config", response_class=HTMLResponse)
 async def config_page(request: Request, success: bool = False, error: str = ""):
-    from services.transcription import load_config
+    from services.transcription import CONFIG_PATH, load_config
     cfg = load_config()
-    return render("config.html", {"request": request, "config": cfg, "success": success, "error": error})
+    return render("config.html", {"request": request, "config": cfg, "config_path": CONFIG_PATH, "success": success, "error": error})
 
 
 @app.post("/config")
 async def save_config(
+    request: Request,
     api_base: str = Form(""),
     api_key: str = Form(""),
     transcription_api_base: str = Form(""),
@@ -424,9 +425,8 @@ async def save_config(
     clipfinder_model: str = Form(""),
     language: str = Form("de"),
 ):
-    from services.transcription import CONFIG_KEYS
-    config_path = Path(os.environ.get("CONFIG_PATH", str(Path.home() / ".config" / "automation" / "config.env")))
-    config_path.parent.mkdir(parents=True, exist_ok=True)
+    from services.transcription import CONFIG_KEYS, CONFIG_PATH, load_config
+    config_path = CONFIG_PATH
 
     # Leere Felder werden nicht geschrieben: der Fallback greift dann
     values = {
@@ -446,7 +446,16 @@ async def save_config(
     for key in (*CONFIG_KEYS, "LIVESTREAM_PROVIDER"):  # PROVIDER: Altlast aus Cortecs-Zeit
         existing = "\n".join(l for l in existing.splitlines() if not l.startswith(key + "="))
 
-    config_path.write_text(existing.rstrip() + "\n" + "\n".join(lines) + "\n")
+    try:
+        config_path.parent.mkdir(parents=True, exist_ok=True)
+        config_path.touch(mode=0o600)
+        config_path.write_text("\n".join([*existing.strip().splitlines(), *lines]) + "\n")
+    except OSError as e:
+        print(f"[ERROR] Config nicht schreibbar: {e}", flush=True)
+        return render("config.html", {
+            "request": request, "config": load_config(), "config_path": config_path, "success": False,
+            "error": f"Nicht gespeichert: {config_path} ist nicht beschreibbar ({e.strerror}).",
+        })
 
     return RedirectResponse(url="/config?success=true", status_code=303)
 

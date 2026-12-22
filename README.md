@@ -23,7 +23,7 @@ cd livestream-recorder
 make install
 
 # 2. Config eintragen (oder über Web UI)
-# ~/.config/automation/config.env (oder /app/config/config.env in Docker)
+# ~/.config/automation/config.env (in Docker: /app/data/config.env)
 # Oder von Vorlage kopieren:
 cp .env.example ~/.config/automation/config.env
 
@@ -35,11 +35,7 @@ Server läuft auf http://localhost:8500
 
 ## Config
 
-Config-Pfad über ENV-Variable (mit Fallback):
-
-```env
-CONFIG_PATH=/app/config/config.env
-```
+Alle Werte lassen sich in der Weboberfläche unter `/config` eintragen. Im Docker-Image liegt die Datei unter `/app/data/config.env`, also im Daten-Volume. Ein anderer Ort geht über `CONFIG_PATH`; die Datei muss für UID 1000 beschreibbar sein, sonst funktioniert nur das Lesen.
 
 Beliebige OpenAI-kompatible Endpunkte. Transkription und Clipfinder sind getrennt konfigurierbar; jeweils eigene Basis-URL und eigener Key, sonst greift der gemeinsame Fallback:
 
@@ -93,13 +89,13 @@ Container läuft in `net_cloud`. Reverse Proxy via SWAG.
 
 > **Hinweis:** Das Dockerfile holt die Theme-Templates per `make theme` (Tarball von GitHub, kein npm). Der Workflow `docker-build.yml` baut lokal, testet das Image per Smoke-Test und pusht erst danach.
 
+> **Zugriffsschutz:** Die App hat keinen eigenen Login, und die Config-Seite zeigt die API-Keys an. Nur hinter einem Proxy mit Anmeldung (z. B. Authelia) betreiben.
+
 ### Volume-Struktur
 
 ```
 cloud/livestream-recorder/
-├── config/config.env    # API-Keys (read-only)
-├── data/                # SQLite DB + Aufnahmen
-└── logs/                # ffmpeg Logs
+└── data/                # config.env (API-Keys), SQLite DB, Aufnahmen, Logs
 ```
 
 ## Tech Stack

@@ -15,6 +15,8 @@ COPY . .
 COPY --from=theme /build/theme ./theme
 RUN python3 -m venv .venv && .venv/bin/pip install --no-cache-dir --upgrade pip && .venv/bin/pip install --no-cache-dir .
 RUN adduser -D -u 1000 appuser && mkdir -p /app/data && chown -R appuser:appuser /app
+# Config liegt im Daten-Volume: beschreibbar über die Weboberfläche, bleibt beim Update erhalten
+ENV CONFIG_PATH=/app/data/config.env
 USER appuser
 EXPOSE 8500
 CMD [".venv/bin/uvicorn", "app:app", "--host", "0.0.0.0", "--port", "8500"]

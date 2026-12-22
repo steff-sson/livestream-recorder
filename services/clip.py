@@ -1,3 +1,4 @@
+import json
 import subprocess
 from pathlib import Path
 
@@ -11,6 +12,24 @@ OUTPUT_DIR = Path(__file__).resolve().parent.parent / "data"
 def _get_session() -> Session:
     engine = create_engine(DATABASE_URL)
     return Session(engine)
+
+
+def _keyframe_before(path: Path, start_sec: float) -> float:
+    """Letztes Schlüsselbild vor start_sec. Ohne Neukodierung kann das Bild nur dort beginnen, sonst startet es nach dem Ton."""
+    def probe(*args: str) -> dict:
+        out = subprocess.run(["ffprobe", "-v", "error", "-of", "json", *args, str(path)],
+                             capture_output=True, text=True, timeout=120).stdout
+        return json.loads(out or "{}")
+
+    # Zeiten in .ts beginnen nicht bei 0; ffmpeg -ss rechnet ab Dateibeginn
+    offset = float(probe("-show_entries", "format=start_time").get("format", {}).get("start_time") or 0)
+    target = start_sec + offset
+    packets = probe("-select_streams", "v:0", "-show_entries", "packet=pts_time,dts_time,flags",
+                    "-read_intervals", f"{max(0.0, target - 20)}%{target + 1}").get("packets", [])
+    # ffmpeg vergleicht -ss mit der dts, die bei B-Frames vor der pts liegt; 10 ms Luft gegen Rundung
+    earlier = [float(k.get("dts_time", k["pts_time"])) for k in packets
+               if "K" in k.get("flags", "") and "pts_time" in k and float(k["pts_time"]) <= target]
+    return max(earlier) - offset - 0.01 if earlier else start_sec
 
 
 def cut_clip(clip_id: int) -> str:
@@ -46,11 +65,13 @@ def cut_clip(clip_id: int) -> str:
 
         output_path = OUTPUT_DIR / f"clip_{clip_id}_{recording.id}.mp4"
 
+        start = _keyframe_before(video_path, clip.start_sec)
         cmd = [
             "ffmpeg",
             "-y",
             "-i", str(video_path),
-            "-ss", str(clip.start_sec),
+            # Am Dateibeginn ohne -ss, sonst fällt das erste Schlüsselbild weg
+            *(["-ss", f"{start:.3f}"] if start > 0 else []),
             "-to", str(clip.end_sec),
             "-c", "copy",
             str(output_path),

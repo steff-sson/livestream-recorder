@@ -17,21 +17,23 @@
 
 {% call card() %}
     <h2 class="wn-card-title">API-Einstellungen</h2>
-    <p class="wn-card-text">OpenAI-kompatible Endpunkte. Leere Felder bei Transkription/Clipfinder nutzen den gemeinsamen Fallback.</p>
+    <p class="wn-card-text">Ein Zugang reicht für alles: Trag oben API-Adresse und API-Key ein. Dazu braucht jeder Dienst ein Modell. Der Anbieter muss die OpenAI-Schnittstelle unterstützen.</p>
     <form method="POST" action="/config">
-        <h3 class="wn-card-title">Gemeinsamer Fallback</h3>
-        {{ input("API-Basis-URL", "api_base", value=config.api_base, placeholder="https://anbieter.example/v1") }}
+        <h3 class="wn-card-title">Zugang für alle Dienste</h3>
+        {{ input("API-Adresse", "api_base", value=config.api_base, placeholder="https://anbieter.example/v1") }}
         {{ input("API-Key", "api_key", type="password", value=config.api_key) }}
 
-        <h3 class="wn-card-title">Transkription (Audio → Text mit Zeitstempeln)</h3>
-        {{ input("API-Basis-URL", "transcription_api_base", value=config.transcription_api_base, placeholder="leer = Fallback") }}
-        {{ input("API-Key", "transcription_api_key", type="password", value=config.transcription_api_key, placeholder="leer = Fallback") }}
-        {{ input("Transcription-Modell", "transcription_model", value=config.transcription_model, placeholder="Modell-ID des Anbieters") }}
+        <h3 class="wn-card-title">Transkription</h3>
+        <p class="wn-card-text">Wandelt den Ton in Text mit Zeitangaben um. API-Adresse und API-Key hier nur ausfüllen, wenn die Transkription über einen anderen Anbieter laufen soll.</p>
+        {{ input("Eigene API-Adresse (optional)", "transcription_api_base", value=config.transcription_api_base, placeholder="leer: Adresse von oben") }}
+        {{ input("Eigener API-Key (optional)", "transcription_api_key", type="password", value=config.transcription_api_key, placeholder="leer: API-Key von oben") }}
+        {{ input("Modell", "transcription_model", value=config.transcription_model, placeholder="Modell-ID des Anbieters") }}
 
-        <h3 class="wn-card-title">Clipfinder (Chat-Completions)</h3>
-        {{ input("API-Basis-URL", "clipfinder_api_base", value=config.clipfinder_api_base, placeholder="leer = Fallback") }}
-        {{ input("API-Key", "clipfinder_api_key", type="password", value=config.clipfinder_api_key, placeholder="leer = Fallback") }}
-        {{ input("Clipfinder-Modell", "clipfinder_model", value=config.clipfinder_model, placeholder="Modell-ID des Anbieters") }}
+        <h3 class="wn-card-title">Clipfinder</h3>
+        <p class="wn-card-text">Ein Sprachmodell sucht Anfang und Ende der Clips. API-Adresse und API-Key hier nur ausfüllen, wenn der Clipfinder über einen anderen Anbieter laufen soll.</p>
+        {{ input("Eigene API-Adresse (optional)", "clipfinder_api_base", value=config.clipfinder_api_base, placeholder="leer: Adresse von oben") }}
+        {{ input("Eigener API-Key (optional)", "clipfinder_api_key", type="password", value=config.clipfinder_api_key, placeholder="leer: API-Key von oben") }}
+        {{ input("Modell", "clipfinder_model", value=config.clipfinder_model, placeholder="Modell-ID des Anbieters") }}
 
         {{ input("Sprache", "language", value=config.language, placeholder="de") }}
 
@@ -41,6 +43,6 @@
 
 {% call card() %}
     <h2 class="wn-card-title">Info</h2>
-    <p class="wn-card-text">Config wird in <code class="wn-mono">~/.config/automation/config.env</code> gespeichert.</p>
+    <p class="wn-card-text">Config wird in <code class="wn-mono">{{ config_path }}</code> gespeichert.</p>
 {% endcall %}
 {% endblock %}
