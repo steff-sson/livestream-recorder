@@ -408,37 +408,42 @@ async def delete_recording(recording_id: int):
 @app.get("/config", response_class=HTMLResponse)
 async def config_page(request: Request, success: bool = False, error: str = ""):
     from services.transcription import load_config
-    try:
-        cfg = load_config()
-    except ValueError:
-        cfg = {"api_key": "", "provider": "cortecs", "api_base": "https://api.cortecs.ai/v1", "transcription_model": "voxtral-mini-transcribe-2602", "clipfinder_model": "deepseek-v4-flash", "language": "de"}
+    cfg = load_config()
     return render("config.html", {"request": request, "config": cfg, "success": success, "error": error})
 
 
 @app.post("/config")
 async def save_config(
-    provider: str = Form(...),
-    api_key: str = Form(...),
-    transcription_model: str = Form(...),
-    clipfinder_model: str = Form(...),
+    api_base: str = Form(""),
+    api_key: str = Form(""),
+    transcription_api_base: str = Form(""),
+    transcription_api_key: str = Form(""),
+    transcription_model: str = Form(""),
+    clipfinder_api_base: str = Form(""),
+    clipfinder_api_key: str = Form(""),
+    clipfinder_model: str = Form(""),
     language: str = Form("de"),
 ):
+    from services.transcription import CONFIG_KEYS
     config_path = Path(os.environ.get("CONFIG_PATH", str(Path.home() / ".config" / "automation" / "config.env")))
     config_path.parent.mkdir(parents=True, exist_ok=True)
 
-    api_base = "https://api.cortecs.ai/v1" if provider == "cortecs" else "https://api.openai.com/v1"
-
-    lines = [
-        f"LIVESTREAM_API_KEY={api_key}",
-        f"LIVESTREAM_PROVIDER={provider}",
-        f"LIVESTREAM_API_BASE={api_base}",
-        f"LIVESTREAM_TRANSCRIPTION_MODEL={transcription_model}",
-        f"LIVESTREAM_CLIPFINDER_MODEL={clipfinder_model}",
-        f"LIVESTREAM_LANGUAGE={language}",
-    ]
+    # Leere Felder werden nicht geschrieben: der Fallback greift dann
+    values = {
+        "LIVESTREAM_API_BASE": api_base.strip(),
+        "LIVESTREAM_API_KEY": api_key.strip(),
+        "LIVESTREAM_TRANSCRIPTION_API_BASE": transcription_api_base.strip(),
+        "LIVESTREAM_TRANSCRIPTION_API_KEY": transcription_api_key.strip(),
+        "LIVESTREAM_TRANSCRIPTION_MODEL": transcription_model.strip(),
+        "LIVESTREAM_CLIPFINDER_API_BASE": clipfinder_api_base.strip(),
+        "LIVESTREAM_CLIPFINDER_API_KEY": clipfinder_api_key.strip(),
+        "LIVESTREAM_CLIPFINDER_MODEL": clipfinder_model.strip(),
+        "LIVESTREAM_LANGUAGE": language.strip() or "de",
+    }
+    lines = [f"{key}={value}" for key, value in values.items() if value]
 
     existing = config_path.read_text() if config_path.exists() else ""
-    for key in ["LIVESTREAM_API_KEY", "LIVESTREAM_PROVIDER", "LIVESTREAM_API_BASE", "LIVESTREAM_TRANSCRIPTION_MODEL", "LIVESTREAM_CLIPFINDER_MODEL", "LIVESTREAM_LANGUAGE"]:
+    for key in (*CONFIG_KEYS, "LIVESTREAM_PROVIDER"):  # PROVIDER: Altlast aus Cortecs-Zeit
         existing = "\n".join(l for l in existing.splitlines() if not l.startswith(key + "="))
 
     config_path.write_text(existing.rstrip() + "\n" + "\n".join(lines) + "\n")

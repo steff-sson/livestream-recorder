@@ -7,7 +7,7 @@ Web-Tool für TV-Livestreams: Aufnahme → Transkription → Triggerwort-Suche �
 ## Features
 
 - **Livestream-Aufnahme** — ffmpeg HLS → .ts (verlustfrei, kein Re-Encoding)
-- **Audio-Transkription** — Cortecs/OpenAI API mit Word-Level Timestamps (Voxtral)
+- **Audio-Transkription** — OpenAI-kompatible API (`/audio/transcriptions`), Wort- oder Segment-Zeitstempel
 - **LLM-gestützte Suche** — Findet alle Treffer im Transkript, gruppieren nach Beitrag
 - **Clip-Schnitt** — ffmpeg extrahiert MP4 aus der Rohaufnahme (mit Video)
 - **Schedule-System** — asyncio-Loop startet Aufnahmen automatisch zur geplanten Zeit
@@ -41,15 +41,29 @@ Config-Pfad über ENV-Variable (mit Fallback):
 CONFIG_PATH=/app/config/config.env
 ```
 
-Standard-Werte:
+Beliebige OpenAI-kompatible Endpunkte. Transkription und Clipfinder sind getrennt konfigurierbar; jeweils eigene Basis-URL und eigener Key, sonst greift der gemeinsame Fallback:
+
 ```env
+# Fallback (für beide Dienste)
+LIVESTREAM_API_BASE=https://api.example.com/v1
 LIVESTREAM_API_KEY=sk-...
-LIVESTREAM_PROVIDER=cortecs
-LIVESTREAM_API_BASE=https://api.cortecs.ai/v1
-LIVESTREAM_TRANSCRIPTION_MODEL=voxtral-mini-transcribe-2602
-LIVESTREAM_CLIPFINDER_MODEL=deepseek-v4-flash
+
+# Transkription: eigene Werte, sonst Fallback. Modell hat keinen Default.
+LIVESTREAM_TRANSCRIPTION_API_BASE=
+LIVESTREAM_TRANSCRIPTION_API_KEY=
+LIVESTREAM_TRANSCRIPTION_MODEL=
+
+# Clipfinder: eigene Werte, sonst Fallback. Modell hat keinen Default.
+LIVESTREAM_CLIPFINDER_API_BASE=
+LIVESTREAM_CLIPFINDER_API_KEY=
+LIVESTREAM_CLIPFINDER_MODEL=
+
 LIVESTREAM_LANGUAGE=de
 ```
+
+Fehlt ein Pflichtwert, bricht der Dienst mit einer Fehlermeldung ab, die die fehlenden Keys nennt (bei Aufnahmen landet sie im Status des Recordings). `LIVESTREAM_API_KEY` allein bleibt als Fallback gültig.
+
+Die Transkription erwartet verbose_json mit Wort-Zeitstempeln (`timestamp_granularities[]=word`). Kann das Modell nur Segment-Zeitstempel, wird automatisch `segment` angefragt. Lange Aufnahmen gehen in 5-Minuten-Stücken an den Anbieter. Liefert der Anbieter Wörter, werden sie zu Blöcken à 10 Wörtern gruppiert; sonst werden Segment-Zeitstempel übernommen. Ohne beides schlägt die Transkription fehl, statt Zeiten zu schätzen.
 
 ## Makefile Targets
 
@@ -96,8 +110,8 @@ cloud/livestream-recorder/
 | Theme | weitzelnet-ui (Laufzeit-CSS, Jinja2-Templates) |
 | DB | SQLite (aiosqlite) |
 | Aufnahme | ffmpeg (HLS → .ts) |
-| Transkription | Cortecs/OpenAI API (voxtral) |
-| Clipfinder | Cortecs/OpenAI API (deepseek-v4-flash) |
+| Transkription | OpenAI-kompatible API (`/audio/transcriptions`) |
+| Clipfinder | OpenAI-kompatible API (`/chat/completions`) |
 | Schedule | asyncio-Loop (alle 30s DB-Check) |
 
 ## Dependencies

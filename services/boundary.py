@@ -5,7 +5,7 @@ import sys
 import httpx
 from pydantic import BaseModel
 
-from services.transcription import load_config
+from services.transcription import load_config, resolve_endpoint
 
 
 class ClipBoundary(BaseModel):
@@ -82,7 +82,7 @@ def _call_llm(
     context_segs: list[dict],
     retry: bool = False,
 ) -> ClipBoundary:
-    cfg = load_config()
+    cfg = resolve_endpoint(load_config(), "clipfinder")
 
     if retry:
         prompt = (
@@ -116,7 +116,7 @@ def _call_llm(
                 "Content-Type": "application/json",
             },
             json={
-                "model": cfg["clipfinder_model"],
+                "model": cfg["model"],
                 "messages": [{"role": "user", "content": prompt}],
                 "temperature": 0.1,
             },

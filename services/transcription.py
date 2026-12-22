@@ -1,5 +1,7 @@
 import os
+import subprocess
 import sys
+import tempfile
 import time
 from pathlib import Path
 
@@ -12,16 +14,26 @@ from models import SYNC_DATABASE_URL as DATABASE_URL, Recording, Segment
 CONFIG_PATH = Path(os.environ.get("CONFIG_PATH", str(Path.home() / ".config" / "automation" / "config.env")))
 
 
-def load_config() -> dict:
-    defaults = {
-        "language": "de",
-        "provider": "cortecs",
-        "api_base": "https://api.cortecs.ai/v1",
-        "transcription_model": "voxtral-mini-transcribe-2602",
-        "clipfinder_model": "deepseek-v4-flash",
-    }
+# Config-Keys in config.env. Je Dienst (transcription | clipfinder):
+#   API-Basis-URL: LIVESTREAM_<DIENST>_API_BASE, sonst LIVESTREAM_API_BASE
+#   API-Key:       LIVESTREAM_<DIENST>_API_KEY,  sonst LIVESTREAM_API_KEY
+#   Modell:        LIVESTREAM_<DIENST>_MODEL (kein Fallback)
+CONFIG_KEYS = (
+    "LIVESTREAM_API_BASE",
+    "LIVESTREAM_API_KEY",
+    "LIVESTREAM_TRANSCRIPTION_API_BASE",
+    "LIVESTREAM_TRANSCRIPTION_API_KEY",
+    "LIVESTREAM_TRANSCRIPTION_MODEL",
+    "LIVESTREAM_CLIPFINDER_API_BASE",
+    "LIVESTREAM_CLIPFINDER_API_KEY",
+    "LIVESTREAM_CLIPFINDER_MODEL",
+    "LIVESTREAM_LANGUAGE",
+)
 
-    config = dict(defaults)
+
+def load_config() -> dict:
+    """Liest config.env. Liefert Rohwerte (leer = nicht gesetzt), Fallbacks löst resolve_endpoint() auf."""
+    raw = {}
 
     if CONFIG_PATH.exists():
         for line in CONFIG_PATH.read_text().splitlines():
@@ -30,20 +42,99 @@ def load_config() -> dict:
                 continue
             if "=" in line:
                 key, value = line.split("=", 1)
-                config[key.strip()] = value.strip().strip('"').strip("'")
-
-    api_key = config.get("LIVESTREAM_API_KEY", "")
-    if not api_key:
-        raise ValueError("LIVESTREAM_API_KEY not set in config")
+                raw[key.strip()] = value.strip().strip('"').strip("'")
 
     return {
-        "api_key": api_key,
-        "provider": config.get("LIVESTREAM_PROVIDER", defaults["provider"]),
-        "api_base": config.get("LIVESTREAM_API_BASE", defaults["api_base"]),
-        "transcription_model": config.get("LIVESTREAM_TRANSCRIPTION_MODEL", defaults["transcription_model"]),
-        "clipfinder_model": config.get("LIVESTREAM_CLIPFINDER_MODEL", defaults["clipfinder_model"]),
-        "language": config.get("LIVESTREAM_LANGUAGE", defaults["language"]),
+        "api_base": raw.get("LIVESTREAM_API_BASE", ""),
+        "api_key": raw.get("LIVESTREAM_API_KEY", ""),
+        "transcription_api_base": raw.get("LIVESTREAM_TRANSCRIPTION_API_BASE", ""),
+        "transcription_api_key": raw.get("LIVESTREAM_TRANSCRIPTION_API_KEY", ""),
+        "transcription_model": raw.get("LIVESTREAM_TRANSCRIPTION_MODEL", ""),
+        "clipfinder_api_base": raw.get("LIVESTREAM_CLIPFINDER_API_BASE", ""),
+        "clipfinder_api_key": raw.get("LIVESTREAM_CLIPFINDER_API_KEY", ""),
+        "clipfinder_model": raw.get("LIVESTREAM_CLIPFINDER_MODEL", ""),
+        "language": raw.get("LIVESTREAM_LANGUAGE") or "de",
     }
+
+
+def resolve_endpoint(cfg: dict, service: str) -> dict:
+    """Liefert {api_base, api_key, model} für service 'transcription' oder 'clipfinder'.
+
+    Fallback: <service>_api_base → api_base, <service>_api_key → api_key.
+    Fehlt ein Wert, wird ValueError mit den betroffenen config.env-Keys geworfen.
+    """
+    prefix = f"LIVESTREAM_{service.upper()}"
+    base = cfg[f"{service}_api_base"] or cfg["api_base"]
+    key = cfg[f"{service}_api_key"] or cfg["api_key"]
+    model = cfg[f"{service}_model"]
+
+    missing = []
+    if not base:
+        missing.append(f"{prefix}_API_BASE (oder LIVESTREAM_API_BASE)")
+    if not key:
+        missing.append(f"{prefix}_API_KEY (oder LIVESTREAM_API_KEY)")
+    if not model:
+        missing.append(f"{prefix}_MODEL")
+    if missing:
+        raise ValueError(f"Konfiguration für {service} unvollständig in config.env: {', '.join(missing)}")
+
+    return {"api_base": base.rstrip("/"), "api_key": key, "model": model}
+
+
+WORDS_PER_SEGMENT = 10
+
+
+def _timed_items(items) -> list[dict]:
+    """Filtert Antwort-Einträge mit Text und gültigem start/end. Akzeptiert 'word' oder 'text'."""
+    result = []
+    for item in items or []:
+        if not isinstance(item, dict):
+            continue
+        text = str(item.get("word") or item.get("text") or "").strip()
+        start, end = item.get("start"), item.get("end")
+        if not text or start is None or end is None:
+            continue
+        try:
+            start, end = float(start), float(end)
+        except (TypeError, ValueError):
+            continue
+        if end < start:
+            continue
+        result.append({"start": start, "end": end, "text": text})
+    return result
+
+
+def _group_units(units: list[dict]) -> list[dict]:
+    """Subtitle-Style Gruppierung: WORDS_PER_SEGMENT Einheiten pro Segment."""
+    segments = []
+    for i in range(0, len(units), WORDS_PER_SEGMENT):
+        chunk = units[i:i + WORDS_PER_SEGMENT]
+        segments.append({
+            "start": chunk[0]["start"],
+            "end": chunk[-1]["end"],
+            "text": " ".join(u["text"] for u in chunk),
+        })
+    return segments
+
+
+def parse_transcription(data: dict) -> list[dict]:
+    """Verarbeitet eine verbose_json-Antwort zu Segmenten {start, end, text}.
+
+    Reihenfolge: 'words' (Wort-Zeitstempel, gruppiert), sonst 'segments' (Segment-Zeitstempel).
+    Ohne gültige Zeitstempel wird ValueError geworfen – es werden keine Zeiten geschätzt.
+    """
+    words = _timed_items(data.get("words"))
+    if words:
+        return _group_units(words)
+
+    segments = _timed_items(data.get("segments"))
+    if not segments:
+        raise ValueError("Transkription liefert keine Zeitstempel (weder 'words' noch 'segments' mit start/end)")
+
+    # Provider, die einzelne Wörter als 'segments' liefern: zu Blöcken gruppieren. Sätze bleiben Sätze.
+    if all(len(s["text"].split()) == 1 for s in segments):
+        return _group_units(segments)
+    return segments
 
 
 def _get_session() -> Session:
@@ -51,9 +142,103 @@ def _get_session() -> Session:
     return Session(engine)
 
 
-def transcribe(recording_id: int) -> list[dict]:
-    from services.recording import extract_audio
+CHUNK_SEC = 300        # feste Stücklänge; Offset eines Stücks = Index * CHUNK_SEC
+MAX_RETRIES = 2        # Wiederholungen je Stück bei 429, 5xx, Timeout
+RETRY_DELAY_SEC = 5    # Pause vor Wiederholung n = n * RETRY_DELAY_SEC
+ERROR_BODY_MAX = 300   # Ausschnitt des Anbieter-Antworttextes in Fehlermeldungen
 
+
+def split_audio(src: Path, out_dir: Path) -> list[tuple[Path, float]]:
+    """Teilt src in Stücke à CHUNK_SEC (mono, 16 kHz, MP3 64 kbit/s, ohne Überlappung).
+
+    Liefert (Pfad, Offset in Sekunden), Offset = Index * CHUNK_SEC. Ein Durchlauf über die ganze
+    Datei statt -ss je Stück: bei rohem AAC sind Dauer und Sprungziele nur geschätzt.
+    aresample füllt Lücken im Stream, damit die Zeiten zum Video passen.
+    """
+    result = subprocess.run(
+        ["ffmpeg", "-hide_banner", "-loglevel", "error", "-y",
+         "-i", str(src), "-map", "0:a:0", "-af", "aresample=async=1:first_pts=0",
+         "-ac", "1", "-ar", "16000", "-c:a", "libmp3lame", "-b:a", "64k",
+         "-f", "segment", "-segment_time", str(CHUNK_SEC), "-reset_timestamps", "1",
+         str(out_dir / "chunk_%03d.mp3")],
+        capture_output=True, text=True, timeout=1800,
+    )
+    if result.returncode != 0:
+        raise RuntimeError(f"ffmpeg-Split fehlgeschlagen: {result.stderr.strip()[-200:]}")
+    chunks = sorted(out_dir.glob("chunk_*.mp3"))
+    if not chunks:
+        raise RuntimeError(f"ffmpeg-Split ohne Ergebnis für {src.name}")
+    return [(chunk, float(i * CHUNK_SEC)) for i, chunk in enumerate(chunks)]
+
+
+def _http_error(resp: httpx.Response, api_key: str) -> str:
+    """Status + gekürzter Antworttext. Key wird aus dem Text entfernt; Header werden nie aufgenommen."""
+    body = resp.text or ""
+    if api_key:
+        body = body.replace(api_key, "***")
+    return f"HTTP {resp.status_code}: {body[:ERROR_BODY_MAX]}"
+
+
+def _send_chunk(stt: dict, chunk: Path, language: str, granularity: str) -> httpx.Response:
+    with open(chunk, "rb") as f:
+        return httpx.post(
+            f"{stt['api_base']}/audio/transcriptions",
+            headers={"Authorization": f"Bearer {stt['api_key']}"},
+            files={"file": (chunk.name, f, "audio/mpeg")},
+            data={
+                "model": stt["model"],
+                "language": language,
+                "response_format": "verbose_json",
+                "timestamp_granularities[]": granularity,
+            },
+            timeout=180,
+        )
+
+
+def _post_chunk(stt: dict, chunk: Path, language: str, label: str) -> dict:
+    """Lädt ein Stück hoch. Wiederholt nur bei 429, 5xx und Timeout, höchstens MAX_RETRIES mal."""
+    last_error = ""
+    granularity = "word"
+    for attempt in range(MAX_RETRIES + 1):
+        if attempt:
+            print(f"[WARN] {label}: Wiederholung {attempt}/{MAX_RETRIES} nach {last_error}", flush=True)
+            time.sleep(RETRY_DELAY_SEC * attempt)
+        try:
+            resp = _send_chunk(stt, chunk, language, granularity)
+            # Manche Modelle (z. B. Voxtral) kennen nur Segment-Zeitstempel
+            if resp.status_code == 400 and "timestamp" in resp.text.lower():
+                granularity = "segment"
+                resp = _send_chunk(stt, chunk, language, granularity)
+        except httpx.TimeoutException as e:
+            last_error = f"Timeout ({type(e).__name__})"
+            continue
+        if resp.status_code == 429 or resp.status_code >= 500:
+            last_error = _http_error(resp, stt["api_key"])
+            continue
+        if resp.status_code >= 400:
+            raise RuntimeError(f"{label}: {_http_error(resp, stt['api_key'])}")
+        return resp.json()
+    raise RuntimeError(f"{label}: nach {MAX_RETRIES + 1} Versuchen fehlgeschlagen ({last_error})")
+
+
+def _usage_cost(data: dict) -> float | None:
+    usage = data.get("usage")
+    cost = usage.get("cost") if isinstance(usage, dict) else None
+    if isinstance(cost, bool) or not isinstance(cost, (int, float)):
+        return None
+    return float(cost)
+
+
+def _chunk_segments(data: dict) -> list[dict]:
+    """Segmente eines Stücks (Zeiten relativ zum Stück). Ohne Sprache → []. Text ohne Zeitstempel → Fehler."""
+    has_timing = bool(_timed_items(data.get("words")) or _timed_items(data.get("segments")))
+    text = str(data.get("text") or "").strip()
+    if not has_timing and not text:
+        return []
+    return parse_transcription(data)
+
+
+def transcribe(recording_id: int) -> list[dict]:
     cfg = load_config()
     session = _get_session()
 
@@ -67,71 +252,44 @@ def transcribe(recording_id: int) -> list[dict]:
             print(f"[ERROR] Recording {recording_id} has no file_path", flush=True)
             return []
 
-        # Audio-Datei finden: .mp3 direkt nutzen, .ts → .aac extrahieren
-        file_path = Path(recording.file_path)
-        if file_path.suffix == ".mp3":
-            audio_path = file_path
-        elif file_path.suffix == ".aac":
-            audio_path = file_path
-        else:
-            audio_path = file_path.with_suffix(".aac")
-            if not audio_path.exists():
-                print(f"[INFO] Extracting audio from {recording.file_path}", flush=True)
-                extract_audio(recording.file_path)
+        stt = resolve_endpoint(cfg, "transcription")
 
-        print(f"[INFO] Uploading {audio_path} for transcription", flush=True)
+        # Direkt aus der Aufnahme splitten: nur dort stimmen die Zeitstempel mit dem Video überein
+        audio_path = Path(recording.file_path)
 
-        with open(audio_path, "rb") as f:
-            response = httpx.post(
-                f"{cfg['api_base']}/audio/transcriptions",
-                headers={"Authorization": f"Bearer {cfg['api_key']}"},
-                files={"file": (audio_path.name, f, "audio/aac")},
-                data={
-                    "model": cfg["transcription_model"],
-                    "language": cfg["language"],
-                    "response_format": "verbose_json",
-                    "timestamp_granularities": "word",
-                },
-                timeout=1800,
-            )
+        print(f"[INFO] Splitting {audio_path} into {CHUNK_SEC}s chunks", flush=True)
 
-        response.raise_for_status()
-        data = response.json()
-        raw_segments = data.get("segments", [])
+        # Alle Stücke müssen fehlerfrei sein; erst danach wird gespeichert (keine Teilergebnisse).
+        segments = []
+        total_cost = 0.0
+        cost_seen = False
+        with tempfile.TemporaryDirectory(prefix=".stt-chunks-", dir=audio_path.parent) as tmp:
+            chunks = split_audio(audio_path, Path(tmp))
+            for idx, (chunk, offset) in enumerate(chunks, 1):
+                label = f"Recording {recording_id} Stück {idx}/{len(chunks)}"
+                print(f"[INFO] {label}: upload, offset {offset:.0f}s", flush=True)
+                data = _post_chunk(stt, chunk, cfg["language"], label)
 
-        # Voxtral liefert Word-Level Segmente mit start/end/text
-        # Filtere Full-Text-Segmente heraus (Dauer > 10s = kein Word-Level)
-        word_segments = []
-        for seg in raw_segments:
-            if seg.get("start") is not None and seg.get("text"):
-                start = float(seg["start"])
-                end = float(seg["end"])
-                duration = end - start
-                # Nur Word-Level Segmente (< 10s Dauer) behalten
-                if duration < 10.0:
-                    word_segments.append({
-                        "start": start,
-                        "end": end,
-                        "text": seg["text"].strip(),
+                cost = _usage_cost(data)
+                if cost is not None:
+                    total_cost += cost
+                    cost_seen = True
+                    print(f"[INFO] {label}: cost={cost}", flush=True)
+
+                for seg in _chunk_segments(data):
+                    segments.append({
+                        "start": seg["start"] + offset,
+                        "end": seg["end"] + offset,
+                        "text": seg["text"],
                     })
 
-        # Subtitle-Style Gruppierung: 10 Wörter pro Segment
-        WORDS_PER_SEGMENT = 10
-        segments = []
-        for i in range(0, len(word_segments), WORDS_PER_SEGMENT):
-            chunk = word_segments[i:i + WORDS_PER_SEGMENT]
-            segments.append({
-                "start": chunk[0]["start"],
-                "end": chunk[-1]["end"],
-                "text": " ".join(s["text"] for s in chunk),
-            })
+        if cost_seen:
+            print(f"[INFO] Recording {recording_id}: total cost={total_cost:.6f}", flush=True)
+        if not segments:
+            raise ValueError(f"Transkription ergab keine Segmente: keines der {len(chunks)} Stücke enthält Sprache")
 
-        # Fallback: Wenn keine Segmente aber Text vorhanden
-        if not segments and data.get("text"):
-            full_text = data["text"].strip()
-            if full_text:
-                segments = [{"start": 0.0, "end": 0.0, "text": full_text}]
-
+        # Erneute Transkription ersetzt die alten Segmente
+        session.query(Segment).filter(Segment.recording_id == recording_id).delete()
         for seg in segments:
             db_seg = Segment(
                 recording_id=recording_id,
@@ -332,7 +490,7 @@ def search_with_llm(recording_id: int, query: str) -> list[dict]:
         print(f"[INFO] Grouped into {len(groups)} clips", flush=True)
 
         # 3. Pro Gruppe: Kontext extrahieren + LLM
-        cfg = load_config()
+        cfg = resolve_endpoint(load_config(), "clipfinder")
         clips = []
 
         for group_idx, group in enumerate(groups):
@@ -366,7 +524,7 @@ def search_with_llm(recording_id: int, query: str) -> list[dict]:
                         "Content-Type": "application/json",
                     },
                     json={
-                        "model": cfg["clipfinder_model"],
+                        "model": cfg["model"],
                         "messages": [{"role": "user", "content": prompt}],
                         "temperature": 0.1,
                     },

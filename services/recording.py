@@ -106,33 +106,6 @@ def record(recording_id: int) -> None:
         session.close()
 
 
-def extract_audio(ts_path: str) -> str:
-    ts = Path(ts_path)
-    aac_path = ts.with_suffix(".aac")
-
-    cmd = [
-        "ffmpeg",
-        "-i", str(ts),
-        "-vn",
-        "-acodec", "copy",
-        str(aac_path),
-    ]
-
-    print(f"[INFO] Extracting audio: {' '.join(cmd)}", flush=True)
-
-    result = subprocess.run(
-        cmd,
-        stdout=subprocess.PIPE,
-        stderr=subprocess.STDOUT,
-        timeout=300,
-    )
-
-    if result.returncode != 0:
-        raise RuntimeError(f"ffmpeg audio extraction failed (rc={result.returncode})")
-
-    return str(aac_path)
-
-
 def find_station(name: str) -> str | None:
     """Sucht Sender-URL in Free-TV/IPTV Repo. Gibt URL zurück oder None."""
     try:

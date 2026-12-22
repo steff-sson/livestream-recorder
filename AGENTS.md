@@ -1,11 +1,11 @@
 # Livestream-Recorder
 
-Web-Tool für TV-Livestreams: Aufnahme → Transkription (Cortecs/OpenAI) → Triggerwort-Suche → LLM-Clipfinder → MP4-Export.
+Web-Tool für TV-Livestreams: Aufnahme → Transkription (OpenAI-kompatibel) → Triggerwort-Suche → LLM-Clipfinder → MP4-Export.
 
 ## Stack
 - FastAPI + Jinja2 + SQLite (aiosqlite)
 - ffmpeg für Aufnahme/Schnitt
-- Cortecs/OpenAI API für Whisper-Transkription + deepseek-v4-flash Clipfinder
+- OpenAI-kompatible Endpunkte für Transkription (`/audio/transcriptions`) und Clipfinder (`/chat/completions`), anbieter-agnostisch, keine Defaults
 - weitzelnet-ui (Laufzeit-CSS von ui.weitzelnet.com/v1, Templates via `make theme` nach `theme/weitzelnet/`)
 - Config via CONFIG_PATH ENV (Fallback: ~/.config/automation/config.env)
 
@@ -30,10 +30,9 @@ Reverse Proxy via SWAG, Container-Name als Upstream
 Config-Pfad über ENV-Variable:
 - CONFIG_PATH (default: ~/.config/automation/config.env)
 
-Variablen:
-- LIVESTREAM_API_KEY
-- LIVESTREAM_PROVIDER (cortecs|openai)
-- LIVESTREAM_API_BASE
-- LIVESTREAM_TRANSCRIPTION_MODEL
-- LIVESTREAM_CLIPFINDER_MODEL
+Variablen (Fallback: LIVESTREAM_API_BASE/API_KEY; Modelle ohne Default):
+- LIVESTREAM_API_BASE, LIVESTREAM_API_KEY
+- LIVESTREAM_TRANSCRIPTION_API_BASE, LIVESTREAM_TRANSCRIPTION_API_KEY, LIVESTREAM_TRANSCRIPTION_MODEL
+- LIVESTREAM_CLIPFINDER_API_BASE, LIVESTREAM_CLIPFINDER_API_KEY, LIVESTREAM_CLIPFINDER_MODEL
 - LIVESTREAM_LANGUAGE (default: de)
+- Auflösung: `services/transcription.py` → `resolve_endpoint()`
