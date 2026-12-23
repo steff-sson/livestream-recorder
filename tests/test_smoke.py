@@ -49,7 +49,7 @@ def _seed_recordings() -> list[int]:
                 url="https://example.invalid/master.m3u8",
                 start_time="2030-01-01 20:00",
                 duration=3600,
-                trigger_words="GEW, Bildung",
+                trigger_words="Bildung, Schule, Tarifrunde",
                 status=status,
             )
             session.add(r)

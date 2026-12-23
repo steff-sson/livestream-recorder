@@ -238,7 +238,7 @@ def test_clipfinder_request_uses_clipfinder_provider(config, http):
     )
     http.body = {"choices": [{"message": {"content": '{"start": "00:00:01", "end": "00:00:09", "reason": "ok"}'}}]}
 
-    result = _call_llm("[00:00:01] Text", "GEW", [], [])
+    result = _call_llm("[00:00:01] Text", "Tarifrunde", [], [])
 
     assert result.start == "00:00:01"
     call = http.calls[0]
@@ -257,7 +257,7 @@ def test_fallback_to_shared_base_and_key(config, http, recording):
     http.body = {"words": _words(2)}
     transcription.transcribe(1)
     http.body = {"choices": [{"message": {"content": '{"start": "00:00:01", "end": "00:00:09", "reason": "ok"}'}}]}
-    _call_llm("x", "GEW", [], [])
+    _call_llm("x", "Tarifrunde", [], [])
 
     stt_call, llm_call = http.calls
     assert stt_call["url"] == SHARED_BASE + "/audio/transcriptions"
