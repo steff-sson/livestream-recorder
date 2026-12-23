@@ -65,8 +65,8 @@
 .app-scroll { overflow-x: auto; }
 .app-scroll .wn-table { min-width: 36rem; }
 .app-nowrap { white-space: nowrap; }
-.app-link { display: inline-flex; align-items: center; min-height: var(--wn-touch-min); }
-.app-table .wn-link { margin: 0; }
+.app-link { display: inline-flex; align-items: center; min-height: var(--wn-touch-min); min-width: 7rem; } /* Spalte nicht auf Buchstabenbreite quetschen */
+.app-table .wn-link { margin: 0; min-width: var(--wn-touch-min); }
 
 /* Lange URL in der Metadaten-Zeile umbrechen */
 .app-break { min-width: 0; overflow-wrap: anywhere; text-align: right; }
@@ -93,3 +93,15 @@
   .app-metric-stack { flex-direction: column; align-items: flex-start; gap: var(--spacing); }
   .app-break { text-align: left; }
 }
+
+/* Namen, Adressen und Fehlertexte ohne Leerzeichen umbrechen statt die Seite zu verbreitern */
+.wn-page-title,
+.wn-alert-text,
+.wn-metric-value,
+.app-clip .wn-card-title,
+.app-clip .wn-card-text,
+.app-table .app-cell-name,
+.app-table .app-cell-words { overflow-wrap: anywhere; }
+.wn-metric-group:first-child { flex-shrink: 0; }
+.wn-metric-group:last-child,
+.app-clip-head .wn-card-title { min-width: 0; }

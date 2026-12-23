@@ -19,3 +19,12 @@ function findStation() {
             alert('Fehler bei der Suche: ' + err);
         });
 }
+
+// Anfragen, die dauern: Knopf sperren, damit sie nicht doppelt losgehen
+document.querySelectorAll('form[data-once]').forEach(function(form) {
+    form.addEventListener('submit', function() { form.querySelector('button[type="submit"]').disabled = true; });
+});
+// Beim Zurückblättern kommt die Seite aus dem Speicher: Knöpfe wieder freigeben
+window.addEventListener('pageshow', function() {
+    document.querySelectorAll('form[data-once] button[type="submit"]').forEach(function(b) { b.disabled = false; });
+});

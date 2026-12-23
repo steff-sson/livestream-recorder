@@ -207,7 +207,7 @@ async def detail(request: Request, recording_id: int):
     try:
         recording = session.get(Recording, recording_id)
         if recording is None:
-            return render("index.html", {"request": request, "recordings": [], "error": "Recording not found"})
+            return render("index.html", {"request": request, "recordings": [], "error": "Diese Aufnahme gibt es nicht."})
 
         duration_min = (recording.duration or 0) // 60
         r_data = {

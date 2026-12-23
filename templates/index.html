@@ -8,28 +8,28 @@
 
 <h1 class="wn-page-title">Livestream Recorder</h1>
 
-{% if url_error %}
-{{ alert(url_error, variant="error") }}
+{% if url_error or error %}
+{{ alert(url_error or error, variant="error") }}
 {% endif %}
 
 {% call card() %}
     <h2 class="wn-card-title">Neue Aufnahme</h2>
-    <form method="POST" action="/recordings" class="app-form">
-        {{ input("Name", "name", required=true, placeholder="z.B. ARD Morgenmagazin 15.06.") }}
+    <form method="POST" action="/recordings" class="app-form" data-once>
+        {{ input("Name", "name", id="name", required=true, placeholder="z.B. ARD Morgenmagazin 15.06.") }}
         <div class="app-row">
             {{ input("Sender", "station", id="station-name", placeholder="z.B. Das Erste, ZDF, phoenix") }}
             {{ btn("Suchen", type="button", variant="secondary", id="find-station-btn", attrs={"onclick": "findStation()"}) }}
         </div>
-        {{ input("HLS-Stream URL", "url", type="url", required=true, placeholder="https://daserste-live.ard-mcdn.de/daserste/live/hls/de/master.m3u8") }}
+        {{ input("HLS-Stream URL", "url", id="url", type="url", required=true, placeholder="https://daserste-live.ard-mcdn.de/daserste/live/hls/de/master.m3u8") }}
         <div class="wn-field">
-            <label class="wn-label">Startzeit</label>
+            <label class="wn-label" for="start_date">Startzeit</label>
             <div class="app-row">
-                <input type="date" name="start_date" required class="wn-input">
-                <input type="time" name="start_time" required class="wn-input">
+                <input type="date" id="start_date" name="start_date" aria-label="Startdatum" required class="wn-input">
+                <input type="time" name="start_time" aria-label="Startuhrzeit" required class="wn-input">
             </div>
         </div>
-        {{ input("Dauer (Minuten)", "duration_minutes", type="number", required=true, value="210") }}
-        {{ input("Triggerwörter (kommasepariert)", "trigger_words", required=true, placeholder="Bildung, Schule, Tarifrunde") }}
+        {{ input("Dauer (Minuten)", "duration_minutes", id="duration_minutes", type="number", required=true, value="210") }}
+        {{ input("Triggerwörter (kommasepariert)", "trigger_words", id="trigger_words", required=true, placeholder="Bildung, Schule, Tarifrunde") }}
         {{ btn("Aufnahme planen") }}
     </form>
 {% endcall %}

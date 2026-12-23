@@ -47,7 +47,7 @@
     {% else %}
     <p class="wn-card-text">Noch kein Transkript vorhanden.</p>
     <div class="app-actions">
-    <form method="POST" action="/recordings/{{ recording.id }}/retranscribe">
+    <form method="POST" action="/recordings/{{ recording.id }}/retranscribe" data-once>
         {{ btn("Transkribieren") }}
     </form>
     </div>
@@ -65,7 +65,7 @@
         </div>
 
         {% if clip.status in ['proposed', 'cut'] %}
-        <form method="POST" action="/clips/{{ clip.id }}/update">
+        <form method="POST" action="/clips/{{ clip.id }}/update" data-once>
             <div class="app-row">
                 <label class="app-time">Start
                     <input type="text" name="start_display" value="{{ clip.start_display }}" class="wn-input app-time-input">
@@ -96,16 +96,20 @@
     </div>
     {% endfor %}
     {% else %}
-    <p class="wn-card-text">Keine Clips gefunden. Führen Sie eine Suche durch:</p>
+    <p class="wn-card-text">Keine Clips gefunden. Starte eine Suche:</p>
     {% endif %}
 
     <form method="POST" action="/recordings/{{ recording.id }}/search" class="app-form"
           onsubmit="var b=this.querySelector('button'); if(b){b.textContent='Suche läuft...'; b.disabled=true;}">
-        {{ input("Triggerwort suchen", "trigger_word", required=true, placeholder="z.B. Tarifrunde") }}
+        {{ input("Triggerwort suchen", "trigger_word", id="trigger_word", required=true, placeholder="z.B. Tarifrunde") }}
         {{ btn("Suchen & Clip vorschlagen") }}
     </form>
 {% endcall %}
 {% endif %}
 
 {{ btn("← Zurück zum Dashboard", variant="secondary", href="/") }}
+{% endblock %}
+
+{% block scripts %}
+<script src="/static/app.js"></script>
 {% endblock %}
