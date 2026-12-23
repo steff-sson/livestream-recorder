@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "weitzelnet/_components.html" import status_badge, section_header, card, input, btn, alert %}
+{% from "weitzelnet/_components.html" import card, input, btn, alert %}
 
 {% block title %}Config - Livestream Recorder{% endblock %}
 
@@ -17,8 +17,8 @@
 
 {% call card() %}
     <h2 class="wn-card-title">API-Einstellungen</h2>
-    <p class="wn-card-text">Ein Zugang reicht für alles: Trag oben API-Adresse und API-Key ein. Dazu braucht jeder Dienst ein Modell. Der Anbieter muss die OpenAI-Schnittstelle unterstützen.</p>
-    <form method="POST" action="/config">
+    <p class="wn-card-text app-intro">Ein Zugang reicht für alles: Trag oben API-Adresse und API-Key ein. Dazu braucht jeder Dienst ein Modell. Der Anbieter muss die OpenAI-Schnittstelle unterstützen.</p>
+    <form method="POST" action="/config" class="app-form">
         <h3 class="wn-card-title">Zugang für alle Dienste</h3>
         {{ input("API-Adresse", "api_base", value=config.api_base, placeholder="https://anbieter.example/v1") }}
         {{ input("API-Key", "api_key", type="password", value=config.api_key) }}

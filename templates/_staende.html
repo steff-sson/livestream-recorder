@@ -1,0 +1,24 @@
+{#
+  Zustände aus der Datenbank als Stand-Zeichen mit genauem Wort.
+  Kein Stand darf besser aussehen, als er ist: wartende Zustände "sitzen",
+  nur laufende oder wirklich fertige "laufen". Unbekannte Werte bleiben bloßes Wort.
+#}
+{% from "weitzelnet/_components.html" import stand %}
+
+{% macro aufnahme_stand(status) -%}
+{%- set staende = {
+  'scheduled': ('sitzt', 'geplant'),
+  'recording': ('laeuft', 'nimmt auf'),
+  'done': ('sitzt', 'aufgenommen'),
+  'transcribed': ('laeuft', 'transkribiert'),
+  'error': ('liegt', 'Fehler')
+} -%}
+{%- set s = staende.get(status, (status, None)) -%}
+{{ stand(s[0], label=s[1]) }}
+{%- endmacro %}
+
+{% macro clip_stand(status) -%}
+{%- set staende = {'proposed': ('sitzt', 'vorgeschlagen'), 'cut': ('laeuft', 'geschnitten')} -%}
+{%- set s = staende.get(status, (status, None)) -%}
+{{ stand(s[0], label=s[1]) }}
+{%- endmacro %}

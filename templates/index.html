@@ -1,11 +1,10 @@
 {% extends "base.html" %}
-{% from "weitzelnet/_components.html" import status_badge, section_header, card, input, btn, alert %}
+{% from "weitzelnet/_components.html" import card, input, btn, alert %}
+{% from "_staende.html" import aufnahme_stand %}
 
 {% block title %}Dashboard - Livestream Recorder{% endblock %}
 
 {% block content %}
-
-{% set status_map = {'scheduled': 'warning', 'recording': 'running', 'transcribing': 'running', 'done': 'success', 'error': 'error', 'proposed': 'warning', 'approved': 'success', 'cut': 'success'} %}
 
 <h1 class="wn-page-title">Livestream Recorder</h1>
 
@@ -15,7 +14,7 @@
 
 {% call card() %}
     <h2 class="wn-card-title">Neue Aufnahme</h2>
-    <form method="POST" action="/recordings">
+    <form method="POST" action="/recordings" class="app-form">
         {{ input("Name", "name", required=true, placeholder="z.B. ARD Morgenmagazin 15.06.") }}
         <div class="app-row">
             {{ input("Sender", "station", id="station-name", placeholder="z.B. Das Erste, ZDF, phoenix") }}
@@ -38,30 +37,28 @@
 {% call card(class="app-scroll") %}
     <h2 class="wn-card-title">Aufnahmen</h2>
     {% if recordings %}
-    <table class="wn-table">
+    <table class="wn-table app-table">
         <thead>
             <tr>
                 <th>Name</th>
+                <th>Stand</th>
                 <th>Startzeit</th>
                 <th>Dauer</th>
                 <th>Triggerwörter</th>
-                <th>Status</th>
-                <th>Aktionen</th>
+                <th></th>
             </tr>
         </thead>
         <tbody>
             {% for r in recordings %}
             <tr>
-                <td>
+                <td class="app-cell-name">
                     <a href="/recordings/{{ r.id }}" class="app-link">{{ r.name }}</a>
                 </td>
-                <td>{{ r.start_time }}</td>
-                <td>{{ r.duration_minutes }} Min</td>
-                <td>{{ r.trigger_words }}</td>
-                <td>{{ status_badge(status_map.get(r.status, r.status)) }}</td>
-                <td>
-                    {{ btn("Details", href="/recordings/" ~ r.id) }}
-                </td>
+                <td class="app-cell-stand">{{ aufnahme_stand(r.status) }}</td>
+                <td class="app-nowrap">{{ r.start_time }}</td>
+                <td class="app-nowrap">{{ r.duration_minutes }} Min</td>
+                <td class="app-cell-words">{{ r.trigger_words }}</td>
+                <td><a href="/recordings/{{ r.id }}" class="wn-link" aria-label="Details zu {{ r.name|e }}">Details</a></td>
             </tr>
             {% endfor %}
         </tbody>

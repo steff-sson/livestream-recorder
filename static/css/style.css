@@ -1,9 +1,19 @@
 /*
  * Livestream-Recorder — app-eigenes CSS (nur Lücken des Themes).
- * Typografie, Karten, Tabellen, Buttons, Felder, Selects, Alerts, Metadaten und
+ * Typografie, Karten, Tabellen, Buttons, Felder, Selects, Alerts, Stände und
  * Transkript-Blöcke kommen aus weitzelnet.css (wn-*). Hier nur Layout-Helfer.
  * Farben/Abstände ausschließlich über die Theme-Tokens (tokens.css).
  */
+
+/* Seitenleiste: Schriftzug, darunter der App-Name */
+.app-brand { display: flex; flex-direction: column; align-items: flex-start; }
+.app-brand-name { font-family: var(--font-sans); font-size: 1rem; color: var(--color-text-muted); }
+
+/* Formulare nicht über die ganze Breite ziehen */
+.app-form { max-width: 40rem; }
+.app-form h3.wn-card-title { margin-top: calc(var(--spacing) * 8); font-size: 1.15rem; }
+.app-form > .wn-card-text { margin-bottom: calc(var(--spacing) * 4); }
+.app-intro { max-width: 40rem; }
 
 /* Felder und Buttons nebeneinander, unten bündig */
 .app-row {
@@ -15,7 +25,10 @@
 }
 .app-row > .wn-field { flex: 1 1 8rem; min-width: 0; margin-bottom: 0; }
 .app-row > .wn-input { flex: 1 1 8rem; width: auto; }
-.app-time-input { width: 6.5rem; flex: 0 0 auto; padding: var(--spacing) calc(var(--spacing) * 2); }
+
+/* Start und Ende eines Clips: Wort und Feld bleiben zusammen */
+.app-time { display: flex; align-items: center; gap: calc(var(--spacing) * 2); font-weight: 700; }
+.app-time .app-time-input { width: 7.5rem; font-variant-numeric: tabular-nums; font-weight: 400; }
 
 /* Aktionsleiste unter Karten und Clips */
 .app-actions {
@@ -26,22 +39,54 @@
   margin-top: calc(var(--spacing) * 4);
 }
 .app-actions form { margin: 0; }
+.app-actions + .app-actions { margin-top: calc(var(--spacing) * 2); }
 
-/* Clip-Kasten in der Karte "Clip-Vorschläge" */
+.app-error { margin-top: calc(var(--spacing) * 4); }
+.app-error .wn-alert { margin-bottom: 0; overflow-wrap: anywhere; }
+
+/* Clips: durch eine Linie getrennt statt eingekastelt */
 .app-clip {
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-xl);
-  padding: calc(var(--spacing) * 4);
-  margin-bottom: calc(var(--spacing) * 4);
+  border-top: 1.5px solid var(--color-border);
+  padding: calc(var(--spacing) * 4) 0;
 }
+.app-clip-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: calc(var(--spacing) * 2) calc(var(--spacing) * 5);
+  margin-bottom: calc(var(--spacing) * 3);
+}
+.app-clip-head .wn-card-title { margin: 0; }
+.app-clip .wn-card-text { margin-bottom: calc(var(--spacing) * 2); }
 
-/* Tabelle horizontal scrollbar auf Mobile */
+/* Tabelle: auf schmalen Desktop-Fenstern horizontal scrollen */
 .app-scroll { overflow-x: auto; }
 .app-scroll .wn-table { min-width: 36rem; }
-
-/* Sendernamen in der Tabelle: Akzentfarbe, Unterstrich nur bei Hover */
-.app-link { color: var(--color-accent); text-decoration: none; }
-.app-link:hover { text-decoration: underline; }
+.app-nowrap { white-space: nowrap; }
+.app-link { display: inline-flex; align-items: center; min-height: var(--wn-touch-min); }
+.app-table .wn-link { margin: 0; }
 
 /* Lange URL in der Metadaten-Zeile umbrechen */
 .app-break { min-width: 0; overflow-wrap: anywhere; text-align: right; }
+
+/* Handy: jede Aufnahme als eigener Absatz, damit Stand und Details sichtbar bleiben */
+@media (max-width: 767px) {
+  .app-scroll .wn-table { min-width: 0; }
+  .app-table thead { display: none; }
+  .app-table, .app-table tbody { display: block; }
+  .app-table tr {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    column-gap: calc(var(--spacing) * 4);
+    padding: calc(var(--spacing) * 3) 0;
+    border-bottom: 1px solid var(--color-border);
+  }
+  .app-table tr:last-child { border-bottom: 0; }
+  .app-table td { display: block; padding: 0; border: 0; }
+  .app-table .app-cell-name, .app-table .app-cell-stand, .app-table .app-cell-words { flex: 1 0 100%; }
+  .app-table .app-cell-words::before { content: "Triggerwörter: "; color: var(--color-text-muted); }
+
+  .app-metric-stack { flex-direction: column; align-items: flex-start; gap: var(--spacing); }
+  .app-break { text-align: left; }
+}

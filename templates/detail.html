@@ -1,30 +1,32 @@
 {% extends "base.html" %}
-{% from "weitzelnet/_components.html" import status_badge, section_header, card, input, btn, alert, metric_card %}
+{% from "weitzelnet/_components.html" import card, input, btn, alert, metric_card %}
+{% from "_staende.html" import aufnahme_stand, clip_stand %}
 
 {% block title %}{{ recording.name }} - Livestream Recorder{% endblock %}
 
 {% block content %}
 
-{% set status_map = {'scheduled': 'warning', 'recording': 'running', 'transcribing': 'running', 'done': 'success', 'error': 'error', 'proposed': 'warning', 'approved': 'success', 'cut': 'success'} %}
-
 <h1 class="wn-page-title">{{ recording.name }}</h1>
 
 {% call card() %}
     <h2 class="wn-card-title">Metadaten</h2>
-    <div class="wn-metric">
+    <div class="wn-metric app-metric-stack">
         <span class="wn-metric-label">URL</span>
         <span class="wn-metric-value app-break">{{ recording.url }}</span>
     </div>
     {{ metric_card("Startzeit", recording.start_time) }}
     {{ metric_card("Dauer", recording.duration_minutes ~ " Minuten") }}
     {{ metric_card("Triggerwörter", recording.trigger_words) }}
-    {{ metric_card("Status", "", status_map.get(recording.status, recording.status)) }}
+    <div class="wn-metric">
+        <span class="wn-metric-label">Stand</span>
+        {{ aufnahme_stand(recording.status) }}
+    </div>
     {% if recording.error_message %}
-    {{ alert(recording.error_message, variant="error", title="Fehler") }}
+    <div class="app-error">{{ alert(recording.error_message, variant="error", title="Fehler") }}</div>
     {% endif %}
 
     <div class="app-actions">
-        {{ btn("Rohaufnahme laden", href="/recordings/" ~ recording.id ~ "/download") }}
+        {{ btn("Rohaufnahme laden", variant="secondary", href="/recordings/" ~ recording.id ~ "/download") }}
         {% if recording.status == 'scheduled' %}
         <form method="POST" action="/recordings/{{ recording.id }}/start">
             {{ btn("Jetzt aufnehmen") }}
@@ -43,10 +45,12 @@
     {% if segments %}
     <div class="wn-code-block wn-code-wrap">{% for seg in segments %}<div><span class="wn-metric-label">[{{ seg.start_display }}]</span> {{ seg.text }}</div>{% endfor %}</div>
     {% else %}
-    <p class="wn-card-text">Transkript wird geladen...</p>
+    <p class="wn-card-text">Noch kein Transkript vorhanden.</p>
+    <div class="app-actions">
     <form method="POST" action="/recordings/{{ recording.id }}/retranscribe">
         {{ btn("Transkribieren") }}
     </form>
+    </div>
     {% endif %}
 {% endcall %}
 
@@ -55,23 +59,26 @@
     {% if clips %}
     {% for clip in clips %}
     <div class="app-clip">
-        <h3 class="wn-card-title">
-            🔍 "{{ clip.trigger_word }}" — {{ status_badge(status_map.get(clip.status, clip.status)) }}
-        </h3>
+        <div class="app-clip-head">
+            <h3 class="wn-card-title">„{{ clip.trigger_word }}“</h3>
+            {{ clip_stand(clip.status) }}
+        </div>
 
         {% if clip.status in ['proposed', 'cut'] %}
         <form method="POST" action="/clips/{{ clip.id }}/update">
             <div class="app-row">
-                <span class="wn-metric-value">Start:</span>
-                <input type="text" name="start_display" value="{{ clip.start_display }}" class="wn-input app-time-input">
-                <span class="wn-metric-value">Ende:</span>
-                <input type="text" name="end_display" value="{{ clip.end_display }}" class="wn-input app-time-input">
+                <label class="app-time">Start
+                    <input type="text" name="start_display" value="{{ clip.start_display }}" class="wn-input app-time-input">
+                </label>
+                <label class="app-time">Ende
+                    <input type="text" name="end_display" value="{{ clip.end_display }}" class="wn-input app-time-input">
+                </label>
             </div>
             <p class="wn-card-text"><span class="wn-metric-value">Begründung:</span> {{ clip.llm_reason }}</p>
             <div class="app-actions">
                 {{ btn("Clip schneiden" if clip.status == 'proposed' else "Neu schneiden") }}
                 {% if clip.status == 'cut' %}
-                {{ btn("MP4 laden", href="/clips/" ~ clip.id ~ "/download") }}
+                {{ btn("MP4 laden", variant="secondary", href="/clips/" ~ clip.id ~ "/download") }}
                 {% endif %}
             </div>
         </form>
@@ -92,7 +99,7 @@
     <p class="wn-card-text">Keine Clips gefunden. Führen Sie eine Suche durch:</p>
     {% endif %}
 
-    <form method="POST" action="/recordings/{{ recording.id }}/search"
+    <form method="POST" action="/recordings/{{ recording.id }}/search" class="app-form"
           onsubmit="var b=this.querySelector('button'); if(b){b.textContent='Suche läuft...'; b.disabled=true;}">
         {{ input("Triggerwort suchen", "trigger_word", required=true, placeholder="z.B. Maike Finnern") }}
         {{ btn("Suchen & Clip vorschlagen") }}
@@ -100,5 +107,5 @@
 {% endcall %}
 {% endif %}
 
-{{ btn("← Zurück zum Dashboard", href="/") }}
+{{ btn("← Zurück zum Dashboard", variant="secondary", href="/") }}
 {% endblock %}
