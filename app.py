@@ -23,6 +23,7 @@ TEMPLATE_DIR = BASE_DIR / "templates"
 async def lifespan(app):
     Path(DATABASE_URL.split("///", 1)[1]).parent.mkdir(parents=True, exist_ok=True)
     await init_db()
+    _mark_interrupted_recordings()  # vor dem Scheduler, der selbst neue Aufnahmen startet
     asyncio.create_task(schedule_checker())
     yield
 
@@ -49,6 +50,25 @@ def render(name: str, context: dict = None) -> HTMLResponse:
 def get_session() -> Session:
     engine = create_engine(DATABASE_URL)
     return Session(engine)
+
+
+def _mark_interrupted_recordings():
+    """Aufnahmen laufen nur als Thread dieses Prozesses: "recording" beim Start heißt abgebrochen.
+
+    Dateien bleiben unangetastet.
+    """
+    session = get_session()
+    try:
+        for r in session.query(Recording).filter(Recording.status == "recording").all():
+            r.status = "error"
+            r.error_message = (
+                "Die Aufnahme wurde durch einen Neustart der App unterbrochen. "
+                f"Eine unvollständige Datei kann im Datenordner liegen (livestream_{r.id}_*.ts)."
+            )
+            print(f"[WARN] Recording {r.id}: durch Neustart unterbrochen", flush=True)
+        session.commit()
+    finally:
+        session.close()
 
 
 async def schedule_checker():
