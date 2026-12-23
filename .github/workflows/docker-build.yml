@@ -47,7 +47,7 @@ jobs:
 
       - name: Theme-Basis lokal ausliefern
         run: |
-          nohup python3 -m http.server 8600 --bind 127.0.0.1 --directory weitzelnet-ui-dist > "$RUNNER_TEMP/theme-http.log" 2>&1 &
+          nohup python3 .github/theme_server.py weitzelnet-ui-dist 8600 > "$RUNNER_TEMP/theme-http.log" 2>&1 &
           for i in $(seq 1 20); do
             curl -fsS -o /dev/null "$THEME_BASE/weitzelnet.css" && exit 0
             sleep 0.5
