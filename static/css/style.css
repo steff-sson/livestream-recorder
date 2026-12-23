@@ -5,9 +5,11 @@
  * Farben/Abstände ausschließlich über die Theme-Tokens (tokens.css).
  */
 
-/* Seitenleiste: Schriftzug, darunter der App-Name */
+/* Schriftzug mit App-Name: in der Seitenleiste darunter, in der mobilen Kopfzeile daneben */
 .app-brand { display: flex; flex-direction: column; align-items: flex-start; }
-.app-brand-name { font-family: var(--font-sans); font-size: 1rem; color: var(--color-text-muted); }
+.app-brand-name { font-family: var(--font-sans); font-size: 1rem; line-height: 1.2; color: var(--color-text-muted); }
+.wn-mobile-header .app-brand { flex-direction: row; align-items: center; gap: calc(var(--spacing) * 2); }
+.wn-mobile-header .app-brand-name { max-width: 7rem; font-size: 0.9375rem; }
 
 /* Formulare nicht über die ganze Breite ziehen */
 .app-form { max-width: 40rem; }
@@ -86,6 +88,7 @@
   .app-table td { display: block; padding: 0; border: 0; }
   .app-table .app-cell-name, .app-table .app-cell-stand, .app-table .app-cell-words { flex: 1 0 100%; }
   .app-table .app-cell-words::before { content: "Triggerwörter: "; color: var(--color-text-muted); }
+  .app-table .app-cell-stand { padding-left: 0.5rem; } /* Platz für den Kringel bei „Fehler“ */
 
   .app-metric-stack { flex-direction: column; align-items: flex-start; gap: var(--spacing); }
   .app-break { text-align: left; }
