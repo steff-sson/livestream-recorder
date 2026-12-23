@@ -101,7 +101,7 @@
 
     <form method="POST" action="/recordings/{{ recording.id }}/search" class="app-form"
           onsubmit="var b=this.querySelector('button'); if(b){b.textContent='Suche läuft...'; b.disabled=true;}">
-        {{ input("Triggerwort suchen", "trigger_word", required=true, placeholder="z.B. Maike Finnern") }}
+        {{ input("Triggerwort suchen", "trigger_word", required=true, placeholder="z.B. Tarifrunde") }}
         {{ btn("Suchen & Clip vorschlagen") }}
     </form>
 {% endcall %}

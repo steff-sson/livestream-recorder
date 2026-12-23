@@ -1,24 +1,26 @@
 {#
-  Zustände aus der Datenbank als Stand-Zeichen mit genauem Wort.
-  Kein Stand darf besser aussehen, als er ist: wartende Zustände "sitzen",
-  nur laufende oder wirklich fertige "laufen". Unbekannte Werte bleiben bloßes Wort.
+  Zustände aus der Datenbank als Wort mit Punkt (wn-badge des Themes).
+  Kein Stand darf besser aussehen, als er ist: wartende Zustände sind grau,
+  grün nur wirklich Fertiges. Unbekannte Werte bleiben bloßes Wort.
 #}
-{% from "weitzelnet/_components.html" import stand %}
+{% macro _badge(staende, status) -%}
+{%- if status in staende -%}
+<span class="wn-badge {{ staende[status][0] }}">{{ staende[status][1] }}</span>
+{%- else -%}
+<span>{{ status }}</span>
+{%- endif -%}
+{%- endmacro %}
 
 {% macro aufnahme_stand(status) -%}
-{%- set staende = {
-  'scheduled': ('sitzt', 'geplant'),
-  'recording': ('laeuft', 'nimmt auf'),
-  'done': ('sitzt', 'aufgenommen'),
-  'transcribed': ('laeuft', 'transkribiert'),
-  'error': ('liegt', 'Fehler')
-} -%}
-{%- set s = staende.get(status, (status, None)) -%}
-{{ stand(s[0], label=s[1]) }}
+{{ _badge({
+  'scheduled': ('', 'geplant'),
+  'recording': ('wn-badge-info', 'nimmt auf'),
+  'done': ('', 'aufgenommen'),
+  'transcribed': ('wn-badge-success', 'transkribiert'),
+  'error': ('wn-badge-error', 'Fehler')
+}, status) }}
 {%- endmacro %}
 
 {% macro clip_stand(status) -%}
-{%- set staende = {'proposed': ('sitzt', 'vorgeschlagen'), 'cut': ('laeuft', 'geschnitten')} -%}
-{%- set s = staende.get(status, (status, None)) -%}
-{{ stand(s[0], label=s[1]) }}
+{{ _badge({'proposed': ('', 'vorgeschlagen'), 'cut': ('wn-badge-success', 'geschnitten')}, status) }}
 {%- endmacro %}

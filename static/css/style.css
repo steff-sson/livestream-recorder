@@ -1,6 +1,6 @@
 /*
  * Livestream-Recorder — app-eigenes CSS (nur Lücken des Themes).
- * Typografie, Karten, Tabellen, Buttons, Felder, Selects, Alerts, Stände und
+ * Typografie, Karten, Tabellen, Buttons, Felder, Selects, Alerts, Badges und
  * Transkript-Blöcke kommen aus weitzelnet.css (wn-*). Hier nur Layout-Helfer.
  * Farben/Abstände ausschließlich über die Theme-Tokens (tokens.css).
  */
@@ -48,7 +48,7 @@
 
 /* Clips: durch eine Linie getrennt statt eingekastelt */
 .app-clip {
-  border-top: 1.5px solid var(--color-border);
+  border-top: 1px solid var(--color-border);
   padding: calc(var(--spacing) * 4) 0;
 }
 .app-clip-head {
@@ -88,7 +88,7 @@
   .app-table td { display: block; padding: 0; border: 0; }
   .app-table .app-cell-name, .app-table .app-cell-stand, .app-table .app-cell-words { flex: 1 0 100%; }
   .app-table .app-cell-words::before { content: "Triggerwörter: "; color: var(--color-text-muted); }
-  .app-table .app-cell-stand { padding-left: 0.5rem; } /* Platz für den Kringel bei „Fehler“ */
+  .app-table .app-cell-stand .wn-badge { padding-left: 0; } /* bündig mit dem Namen */
 
   .app-metric-stack { flex-direction: column; align-items: flex-start; gap: var(--spacing); }
   .app-break { text-align: left; }
