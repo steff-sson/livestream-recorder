@@ -8,7 +8,7 @@ import httpx
 from fastapi import FastAPI, Form, Request
 from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
-from jinja2 import Environment, FileSystemLoader
+from jinja2 import Environment, FileSystemLoader, select_autoescape
 from sqlalchemy import create_engine
 from sqlalchemy.orm import Session
 
@@ -31,7 +31,10 @@ app = FastAPI(title="Livestream Recorder", lifespan=lifespan)
 
 app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
 THEME_DIR = BASE_DIR / "theme"  # weitzelnet-ui Templates (make theme)
-jinja_env = Environment(loader=FileSystemLoader([str(TEMPLATE_DIR), str(THEME_DIR)]))
+jinja_env = Environment(
+    loader=FileSystemLoader([str(TEMPLATE_DIR), str(THEME_DIR)]),
+    autoescape=select_autoescape(["html"]),  # Namen, Fehlertexte usw. sind Fremdtext
+)
 # Theme-Basis überschreibbar (CI-Smoke-Test lädt Theme vom Runner); ohne WN_BASE gilt der Default im base.html
 if os.environ.get("WN_BASE"):
     jinja_env.globals["wn_base"] = os.environ["WN_BASE"]
