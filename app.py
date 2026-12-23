@@ -133,7 +133,7 @@ async def index(request: Request):
 
 
 @app.post("/recordings")
-async def create_recording(
+def create_recording(
     request: Request,
     name: str = Form(...),
     url: str = Form(...),
@@ -265,7 +265,7 @@ async def start_recording(recording_id: int):
 
 
 @app.get("/api/find-station")
-async def find_station(name: str):
+def find_station(name: str):
     """Sucht Sender-URL in Free-TV/IPTV Repo."""
     from services.recording import find_station
     import json
@@ -277,7 +277,7 @@ async def find_station(name: str):
 
 
 @app.post("/recordings/{recording_id}/retranscribe")
-async def retranscribe(recording_id: int):
+def retranscribe(recording_id: int):
     from services.transcription import transcribe, auto_search_and_clips
 
     session = get_session()
@@ -295,7 +295,7 @@ async def retranscribe(recording_id: int):
 
 
 @app.post("/recordings/{recording_id}/search")
-async def search_recording(recording_id: int, trigger_word: str = Form(...)):
+def search_recording(recording_id: int, trigger_word: str = Form(...)):
     from services.transcription import search_with_llm, search_triggerwords
     from services.boundary import find_clip_boundary, format_timestamp, parse_timestamp
 
@@ -340,7 +340,7 @@ async def search_recording(recording_id: int, trigger_word: str = Form(...)):
 
 
 @app.post("/clips/{clip_id}/update")
-async def update_clip(clip_id: int, start_display: str = Form(...), end_display: str = Form(...)):
+def update_clip(clip_id: int, start_display: str = Form(...), end_display: str = Form(...)):
     from services.clip import cut_clip
 
     session = get_session()
