@@ -1,6 +1,7 @@
 import subprocess
 import os
 import datetime
+import threading
 from pathlib import Path
 
 import httpx
@@ -104,6 +105,50 @@ def record(recording_id: int) -> None:
 
     finally:
         session.close()
+
+
+# Nur geplante Aufnahmen dürfen starten (Button "Jetzt aufnehmen" und Scheduler)
+START_STATES = ("scheduled",)
+
+
+def _set_error(recording_id: int, message: str) -> None:
+    """Setzt eine noch als "recording" stehende Aufnahme auf error."""
+    session = _get_session()
+    try:
+        session.query(Recording).filter(
+            Recording.id == recording_id, Recording.status == "recording"
+        ).update({"status": "error", "error_message": message}, synchronize_session=False)
+        session.commit()
+    finally:
+        session.close()
+
+
+def _run_in_thread(recording_id: int) -> None:
+    """Thread-Ziel: Fehler landen im error-Status, nie in einem hängenden "recording"."""
+    try:
+        record(recording_id)
+    except Exception as e:
+        print(f"[ERROR] Recording {recording_id}: {e}", flush=True)
+        _set_error(recording_id, str(e))
+
+
+def start_recording_thread(recording_id: int) -> bool:
+    """Startet eine geplante Aufnahme als Daemon-Thread. False, wenn sie nicht (mehr) geplant ist.
+
+    Die Übernahme ist ein bedingtes UPDATE: Doppelklick und Scheduler bekommen nur einen Treffer.
+    """
+    session = _get_session()
+    try:
+        claimed = session.query(Recording).filter(
+            Recording.id == recording_id, Recording.status.in_(START_STATES)
+        ).update({"status": "recording"}, synchronize_session=False)
+        session.commit()
+    finally:
+        session.close()
+    if claimed != 1:
+        return False
+    threading.Thread(target=_run_in_thread, args=(recording_id,), daemon=True).start()
+    return True
 
 
 def find_station(name: str) -> str | None:

@@ -101,12 +101,8 @@ def _check_scheduled_recordings():
             except (ValueError, AttributeError):
                 continue
             if scheduled <= now:
-                r.status = "recording"
-                session.commit()
-                from services.recording import record
-                import threading
-                t = threading.Thread(target=record, args=(r.id,), daemon=True)
-                t.start()
+                from services.recording import start_recording_thread
+                start_recording_thread(r.id)
     finally:
         session.close()
 
@@ -263,8 +259,8 @@ async def detail(request: Request, recording_id: int):
 
 @app.post("/recordings/{recording_id}/start")
 async def start_recording(recording_id: int):
-    from services.recording import record
-    record(recording_id)
+    from services.recording import start_recording_thread
+    start_recording_thread(recording_id)  # kehrt sofort zurück, die Aufnahme läuft im Thread
     return RedirectResponse(url=f"/recordings/{recording_id}", status_code=303)
 
 
