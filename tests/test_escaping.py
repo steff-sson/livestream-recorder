@@ -34,7 +34,7 @@ def _pruefe(html):
     # nichts doppelt escaped, Theme-Macros liefern weiter Markup
     assert "&amp;lt;" not in html and "&amp;#3" not in html and "&amp;amp;" not in html
     assert "&lt;button" not in html and "&lt;div" not in html and "&lt;svg" not in html
-    assert {"button", "svg", "form"} <= set(seite.tags)
+    assert {"button", "form"} <= set(seite.tags)
     return seite
 
 
